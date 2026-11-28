@@ -1,0 +1,2954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>八埭头 03A1-05 / 03A2-01 / 03A2-02 建筑白模总平图 (东地块红线与消防登高面精校版)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #eef2f6;
+      color: #0f172a;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    /* 2D Projected Architectural Labels */
+    .bldg-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 3px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(51, 65, 85, 0.25);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.11);
+      color: #0f172a;
+      white-space: nowrap;
+      line-height: 1.2;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .bldg-label:hover {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #1d4ed8;
+      z-index: 30;
+    }
+    .bldg-label.selected {
+      background: #1d4ed8;
+      border-color: #1e40af;
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.42);
+      z-index: 40;
+    }
+    .bldg-label-title { font-size: 10.5px; font-weight: 700; }
+    .bldg-label-sub { font-size: 9px; font-weight: 500; opacity: 0.78; }
+
+    .corridor-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(13, 148, 136, 0.9);
+      border: 1px solid rgba(204, 251, 241, 0.85);
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.22);
+    }
+
+    .canopy-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(51, 65, 85, 0.88);
+      border: 1px solid rgba(203, 213, 225, 0.65);
+      color: #f8fafc;
+      font-size: 9.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .comm-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 251, 235, 0.94);
+      border: 1px dashed rgba(217, 119, 6, 0.85);
+      color: #b45309;
+      font-size: 9.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .road-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(241, 245, 249, 0.92);
+      border: 1px solid rgba(100, 116, 139, 0.28);
+      color: #475569;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .gate-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(254, 242, 242, 0.94);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #b91c1c;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .parcel-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(220, 38, 38, 0.12);
+      border: 1px solid rgba(220, 38, 38, 0.55);
+      color: #b91c1c;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .hud-scroll::-webkit-scrollbar { width: 5px; }
+    .hud-scroll::-webkit-scrollbar-track { background: transparent; }
+    .hud-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.32);
+      border-radius: 9999px;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .loader-ring { animation: spinSlow 1s linear infinite; }
+  </style>
+</head>
+<body>
+  <!-- Multi-CDN Sequential Fallback Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#eef2f6]/95 backdrop-blur-sm transition-opacity duration-300">
+    <div class="w-11 h-11 rounded-full border-4 border-slate-300 border-t-slate-900 loader-ring mb-3"></div>
+    <div id="loading-title" class="text-sm font-bold text-slate-900">正在加载八埭头 1:1 CAD 建筑白模...</div>
+    <div id="loading-sub" class="text-xs text-slate-500 mt-1">多源 CDN 顺序回退加载 Three.js r128 UMD</div>
+    <button id="retry-load-btn" class="hidden mt-4 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+      重新尝试加载
+    </button>
+  </div>
+
+  <!-- WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 2D Projected Labels Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- Top-Left Compact Title Badge -->
+  <header class="fixed top-3 left-3 z-20 flex items-center gap-2 max-w-[calc(100vw-115px)] pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 pointer-events-auto flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center shrink-0 shadow-sm leading-none">
+        <span class="text-[11px] font-bold">CAD</span>
+        <span class="text-[8px] text-rose-300 mt-0.5">1:1m</span>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xs sm:text-sm font-bold text-slate-900 truncate">
+            八埭头 03A1-05 / 03A2-01 / 03A2-02 建筑白模总平图
+          </h1>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold shrink-0">
+            东地块红线与消防登高面精校版
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-500 truncate mt-0.5">
+          左键旋转 · 右键/Shift+左键平移 · 滚轮缩放 · 点击楼栋查看登高面/架空/间距并微调
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bottom-Left Camera Presets, Compass & 7 Layer Toggles -->
+  <div class="fixed bottom-3 left-3 z-20 flex flex-col gap-2 max-w-[calc(100vw-24px)] md:max-w-[calc(100vw-400px)] pointer-events-none">
+    <!-- Row 1: Compass + 5 Camera Presets -->
+    <div class="flex items-center gap-1.5 flex-wrap pointer-events-auto">
+      <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2 shrink-0">
+        <div class="w-6 h-6 rounded-full border border-slate-300 bg-white flex items-center justify-center shadow-inner">
+          <svg id="compass-arrow" class="w-4 h-4" viewBox="0 0 24 24" fill="none">
+            <polygon points="12,2 15.8,13 12,10.8 8.2,13" fill="#dc2626" />
+            <polygon points="12,22 15.8,13 12,15.2 8.2,13" fill="#94a3b8" />
+          </svg>
+        </div>
+        <span class="text-[10px] font-bold text-slate-700">N</span>
+      </div>
+
+      <div class="glass-panel rounded-xl p-1 flex items-center gap-1 flex-wrap">
+        <button data-cam="eastRedlineFire" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-white transition">
+          东地块红线与登高面
+        </button>
+        <button data-cam="topView" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition">
+          正顶总平图 (CAD核对)
+        </button>
+        <button data-cam="overview" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition">
+          全区鸟瞰
+        </button>
+        <button data-cam="westOverview" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition">
+          西地块全景
+        </button>
+        <button data-cam="corridorClose" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition">
+          连廊与架空特写
+        </button>
+      </div>
+    </div>
+
+    <!-- Row 2: 7 Layer Toggle Pills -->
+    <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 flex-wrap pointer-events-auto">
+      <button id="tgl-firepads" data-active="true" class="layer-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 transition">
+        消防登高面/车道
+      </button>
+      <button id="tgl-boundaries" data-active="true" class="layer-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200 transition">
+        用地红线/地库线
+      </button>
+      <button id="tgl-corridors" data-active="true" class="layer-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200 transition">
+        风雨连廊/构架
+      </button>
+      <button id="tgl-stilt" data-active="false" class="layer-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5">
+        <span id="stilt-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span>架空层高亮</span>
+      </button>
+      <button id="tgl-comm" data-active="true" class="layer-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 transition">
+        商业/配套线框
+      </button>
+      <button id="tgl-bldg-labels" data-active="true" class="layer-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 transition">
+        楼栋标签
+      </button>
+      <button id="tgl-floors" data-active="true" class="layer-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-300 transition">
+        逐层层线
+      </button>
+    </div>
+  </div>
+
+  <!-- Right Panel Collapse Button -->
+  <button id="toggle-panel-btn" class="fixed top-3 right-3 z-30 glass-panel rounded-xl px-3 py-2 text-xs font-bold text-slate-800 hover:bg-white transition flex items-center gap-1.5 shadow-sm">
+    <span id="toggle-panel-text">收起面板</span>
+  </button>
+
+  <!-- Right Collapsible Inspector Panel -->
+  <aside id="control-panel" class="fixed top-14 right-3 bottom-3 z-20 w-[88vw] max-w-[376px] glass-panel rounded-2xl flex flex-col overflow-hidden transition-transform duration-300">
+    <!-- Sunlight Shadow Control -->
+    <div class="px-3 py-2.5 border-b border-slate-200/80 bg-slate-50/80">
+      <div class="flex items-center justify-between text-[11px] mb-1">
+        <span class="font-bold text-slate-700">日照阴影（上海 31.2°N）</span>
+        <div class="flex items-center gap-2">
+          <span id="sun-time-text" class="font-mono font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-[10px]">10:30</span>
+          <label class="flex items-center gap-1 text-[10px] text-slate-500 cursor-pointer">
+            <input id="chk-shadows" type="checkbox" checked class="accent-slate-800" />
+            <span>阴影</span>
+          </label>
+        </div>
+      </div>
+      <input id="sun-slider" type="range" min="7.0" max="17.5" step="0.25" value="10.5" class="w-full accent-amber-500 cursor-pointer h-1.5" />
+    </div>
+
+    <!-- 3 Tabs: 东地块 (8栋) active by default, 西地块 (8栋), 经济技术指标 -->
+    <div class="grid grid-cols-3 gap-1 p-1.5 bg-slate-100/90 border-b border-slate-200/80">
+      <button data-main-tab="east" class="main-tab py-1.5 rounded-lg text-[11px] font-bold bg-white text-blue-700 shadow-sm transition">
+        东地块 (8栋)
+      </button>
+      <button data-main-tab="west" class="main-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/60 transition">
+        西地块 (8栋)
+      </button>
+      <button data-main-tab="metrics" class="main-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white/60 transition">
+        经济技术指标
+      </button>
+    </div>
+
+    <!-- Selected Building Inspector & Live Fine-Tuning Sliders -->
+    <div id="editor-card" class="hidden p-3 border-b border-slate-200 bg-blue-50/60 overflow-y-auto max-h-[58%] hud-scroll shrink-0">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="ed-parcel" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-600 text-white shrink-0">03A2-02</span>
+          <span id="ed-name" class="text-xs font-bold text-slate-900 truncate">东-1#楼</span>
+        </div>
+        <button id="ed-close-btn" class="text-[11px] text-slate-500 hover:text-slate-900 px-1.5 py-0.5 rounded hover:bg-slate-200/70 shrink-0">
+          关闭
+        </button>
+      </div>
+
+      <div id="ed-typology" class="text-[10.5px] font-semibold text-blue-800 mb-1.5 leading-snug"></div>
+
+      <!-- Fire-Fighting Climbing Pad Specs -->
+      <div class="rounded-lg bg-rose-50/90 border border-rose-200/80 px-2.5 py-1.5 mb-1.5 text-[10.5px] text-rose-950 leading-relaxed">
+        <div class="font-bold text-rose-700 mb-0.5">消防登高场地参数</div>
+        <div id="ed-firepad-info"></div>
+      </div>
+
+      <!-- Ground Stilt Floor Info -->
+      <div class="rounded-lg bg-teal-50/90 border border-teal-200/80 px-2.5 py-1.5 mb-1.5 text-[10.5px] text-teal-950 leading-relaxed">
+        <div class="font-bold text-teal-800 mb-0.5">首层架空与地面层配套</div>
+        <div id="ed-stilt-info"></div>
+      </div>
+
+      <!-- Verified Official Spacings -->
+      <div class="rounded-lg bg-white/95 border border-slate-200/80 px-2.5 py-1.5 mb-2 text-[10.5px] text-slate-700 leading-relaxed">
+        <div class="font-bold text-slate-800 mb-0.5">核对实测楼间距与退界</div>
+        <div id="ed-spacing-info"></div>
+      </div>
+
+      <!-- Live Fine-Tuning Sliders -->
+      <div class="space-y-1.5 text-[11px] mb-2">
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-600 mb-0.5">
+            <span>东西坐标 X (m)</span>
+            <span id="val-x" class="font-mono font-bold text-slate-800">0</span>
+          </div>
+          <input id="ed-x" type="range" min="-260" max="250" step="0.5" class="w-full accent-blue-600 cursor-pointer" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-600 mb-0.5">
+            <span>南北坐标 Z (m)</span>
+            <span id="val-z" class="font-mono font-bold text-slate-800">0</span>
+          </div>
+          <input id="ed-z" type="range" min="-110" max="135" step="0.5" class="w-full accent-blue-600 cursor-pointer" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-600 mb-0.5">
+            <span>朝向旋转角（逆时针为正 °）</span>
+            <span id="val-rot" class="font-mono font-bold text-slate-800">0°</span>
+          </div>
+          <input id="ed-rot" type="range" min="-90" max="90" step="1" class="w-full accent-blue-600 cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- Single Tower Height & Floors -->
+      <div id="ed-single-hf" class="grid grid-cols-2 gap-1.5 text-[11px]">
+        <label class="flex flex-col gap-0.5">
+          <span class="text-[10px] text-slate-500 font-medium">总高度 H (m)</span>
+          <input id="ed-h" type="number" step="0.1" min="6" max="150" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-[10px] text-slate-500 font-medium">层数 (F)</span>
+          <input id="ed-f" type="number" step="1" min="1" max="50" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </label>
+      </div>
+
+      <!-- Stepped / Multi-Volume Tiers Editor -->
+      <div id="ed-stepped-hf" class="hidden space-y-1.5">
+        <div class="text-[10px] font-bold text-blue-800">分段退台层数与高度</div>
+        <div id="ed-tiers-container" class="space-y-1"></div>
+      </div>
+    </div>
+
+    <!-- Scrollable Tab Contents -->
+    <div id="tab-east" class="flex-1 overflow-y-auto hud-scroll p-2.5 space-y-1.5"></div>
+    <div id="tab-west" class="hidden flex-1 overflow-y-auto hud-scroll p-2.5 space-y-1.5"></div>
+    <div id="tab-metrics" class="hidden flex-1 overflow-y-auto hud-scroll p-3 space-y-3 text-xs"></div>
+
+    <!-- Bottom Export Action -->
+    <div class="p-2.5 border-t border-slate-200/80 bg-slate-50/90 shrink-0">
+      <button id="export-json-btn" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
+        <span>导出核对后 JSON</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Toast Notification (replaces alert) -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. 4-CDN SEQUENTIAL UMD FALLBACK LOADER FOR THREE.JS r128
+      // =========================================================================
+      const THREE_CDNS = [
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js",
+        "https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js",
+        "https://unpkg.com/three@0.128.0/build/three.min.js"
+      ];
+
+      function loadThreeSequential(index) {
+        if (window.THREE) {
+          onThreeReady();
+          return;
+        }
+        if (index >= THREE_CDNS.length) {
+          document.getElementById("loading-title").textContent = "Three.js 引擎加载失败";
+          document.getElementById("loading-sub").textContent = "请检查网络连接后点击下方按钮重试";
+          document.getElementById("retry-load-btn").classList.remove("hidden");
+          return;
+        }
+        document.getElementById("loading-sub").textContent =
+          "正在尝试 CDN 节点 (" + (index + 1) + "/" + THREE_CDNS.length + ")...";
+
+        const script = document.createElement("script");
+        script.src = THREE_CDNS[index];
+        script.async = true;
+
+        let settled = false;
+        const timer = setTimeout(function () {
+          if (!settled) {
+            settled = true;
+            script.remove();
+            loadThreeSequential(index + 1);
+          }
+        }, 6500);
+
+        script.onload = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (window.THREE) onThreeReady();
+          else loadThreeSequential(index + 1);
+        };
+        script.onerror = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          script.remove();
+          loadThreeSequential(index + 1);
+        };
+        document.head.appendChild(script);
+      }
+
+      document.getElementById("retry-load-btn").addEventListener("click", function () {
+        this.classList.add("hidden");
+        document.getElementById("loading-title").textContent = "正在重新加载 Three.js...";
+        loadThreeSequential(0);
+      });
+
+      // =========================================================================
+      // 2. OFFICIAL VERIFIED PROJECT METADATA & ECONOMIC/TECHNICAL INDICATORS
+      // =========================================================================
+      const PROJECT_META = {
+        name: "杨浦区平凉路街道2、3街坊 03A1-05、03A2-01、03A2-02地块商品住宅及商业项目",
+        developers: ["上海润保兴华企业发展有限公司", "上海保润利华企业发展有限公司"],
+        landUse: "三类住宅组团用地、商业服务业用地",
+        scope: "杨树浦路以北，平凉路以南，通北路以西，03A1-04地块规划公共绿地以东",
+        noticeDate: "2026年9月7日"
+      };
+
+      const PARCEL_STATS = [
+        {
+          id: "03A2-02",
+          title: "03A2-02 东侧住宅地块（8栋·精校）",
+          badge: "三类住宅组团",
+          badgeCls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+          rows: [
+            ["建设用地面积", "34,045.78 ㎡"],
+            ["容积率", "2.3"],
+            ["总建筑面积", "135,305.29 ㎡"],
+            ["地上建筑面积", "90,305.29 ㎡"],
+            ["计容建筑面积", "78,305.29 ㎡"],
+            ["地下建筑面积", "45,000 ㎡"],
+            ["绿地率", "35%"],
+            ["新建围墙", "高度 2.2m，长度 900m"]
+          ],
+          summary: "已精确复刻东地块全周长红线（东沿通北路至构架四南侧直角西折，再经南侧弧段绕 2#/3# 登高面，西南 V 型退角沿 10# 配电房北上）、3.0m 内缩蓝色虚线地库线及全部 8 处消防登高场地（标高 3.10 / 6.00 / 6.50）。"
+        },
+        {
+          id: "03A1-05",
+          title: "03A1-05 西侧住宅地块（8栋·精校）",
+          badge: "三类住宅组团",
+          badgeCls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+          rows: [
+            ["建设用地面积", "29,096.57 ㎡"],
+            ["容积率", "2.39"],
+            ["总建筑面积", "116,984.82 ㎡"],
+            ["地上建筑面积", "77,442.82 ㎡"],
+            ["计容建筑面积", "69,540.80 ㎡"],
+            ["地下建筑面积", "39,542.00 ㎡"],
+            ["绿地率", "35%"],
+            ["新建围墙", "高度 2.2m，长度 420m"]
+          ],
+          summary: "室内 ±0.000=7.000m，8 栋均设 5.2m 首层架空及标高 6.90 消防登高场地；完整保留西-9#/1# 平行净距（41.0m/36.9m）、45° 斜向 H=6.0m/7.0m 连廊及 6-2# 有机曲线配套用房。"
+        },
+        {
+          id: "03A2-01",
+          title: "03A2-01 中间商业地块（简洁线框）",
+          badge: "商业服务业",
+          badgeCls: "bg-amber-50 text-amber-700 border-amber-200",
+          rows: [
+            ["建设用地面积", "9,234.44 ㎡"],
+            ["容积率", "1.1"],
+            ["总建筑面积", "19,657.88 ㎡"],
+            ["地上建筑面积", "13,157.88 ㎡"],
+            ["计容建筑面积", "10,157.88 ㎡"],
+            ["地下建筑面积", "6,500 ㎡"],
+            ["绿地率", "20%"]
+          ],
+          summary: "位于规划景星路以东、03A2-02 西界（X=-15）以西；北侧含 3-1#/3-2# 颐庆里及 4# 张卓仁旧居，南侧为分阶 1# 酒店、商业及配套（2F/4F/5F/3F/6F），均以琥珀色透明线框标注。"
+        }
+      ];
+
+      // =========================================================================
+      // 3. 1:1 METRIC SITE BOUNDARIES (Pingliang Rd south redline aligned at Z = -95)
+      //    +X = East, -X = West, +Z = South, -Z = North, +Y = Up
+      // =========================================================================
+      const PARCEL_REDLINES = {
+        // 03A1-05 West Parcel
+        "03A1-05": [
+          [-248, -95],
+          [-70, -95], [-64, -93], [-61, -87],
+          [-64, -20], [-70, 38], [-76, 86],
+          [-258, 12]
+        ],
+
+        // 03A2-01 Middle Commercial Parcel (between east side of 24m 规划景星路 and X=-15 west edge of 03A2-02)
+        "03A2-01": [
+          [-40, -95],
+          [46, -95], [46, -66], [-15, -66],
+          [-15, 96], [-18, 134], [-58, 114], [-48, 38], [-42, -20]
+        ],
+
+        // 03A2-02 East Parcel — EXACT TRACED CAD REDLINE CLOCKWISE
+        "03A2-02": [
+          [46, -95],
+          [234, -95],
+          [241, -93], [245, -87],
+          [253, 52],
+          [176, 54],
+          [172, 75], [163, 97], [148, 115], [126, 127],
+          [100, 132], [72, 127], [42, 114], [12, 95], [-2, 83],
+          [-15, 96],
+          [-15, -66],
+          [46, -66]
+        ]
+      };
+
+      // Robust inward polygon offset in XZ plane
+      function offsetPolygonInwardXZ(pts, dist) {
+        const n = pts.length;
+        let area2 = 0;
+        for (let i = 0; i < n; i++) {
+          const p1 = pts[i];
+          const p2 = pts[(i + 1) % n];
+          area2 += (p1[0] * p2[1] - p2[0] * p1[1]);
+        }
+        const sign = area2 >= 0 ? 1 : -1;
+
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const prev = pts[(i - 1 + n) % n];
+          const curr = pts[i];
+          const next = pts[(i + 1) % n];
+
+          const e1x = curr[0] - prev[0], e1z = curr[1] - prev[1];
+          const l1 = Math.hypot(e1x, e1z) || 1;
+          const e2x = next[0] - curr[0], e2z = next[1] - curr[1];
+          const l2 = Math.hypot(e2x, e2z) || 1;
+
+          const n1x = (-e1z / l1) * sign, n1z = (e1x / l1) * sign;
+          const n2x = (-e2z / l2) * sign, n2z = (e2x / l2) * sign;
+
+          let bx = n1x + n2x;
+          let bz = n1z + n2z;
+          const bl = Math.hypot(bx, bz);
+          if (bl < 0.001) {
+            out.push([curr[0] + n1x * dist, curr[1] + n1z * dist]);
+          } else {
+            bx /= bl;
+            bz /= bl;
+            const dot = Math.max(0.42, bx * n1x + bz * n1z);
+            const miter = Math.min(dist * 1.85, dist / dot);
+            out.push([curr[0] + bx * miter, curr[1] + bz * miter]);
+          }
+        }
+        return out;
+      }
+
+      // Exact Blue Dashed Basement Line (~3.0m inset; East Parcel steps slightly north at (173, 49))
+      const BASEMENT_LINES = {
+        "03A1-05": offsetPolygonInwardXZ(PARCEL_REDLINES["03A1-05"], 3.0),
+        "03A2-01": offsetPolygonInwardXZ(PARCEL_REDLINES["03A2-01"], 3.0),
+        "03A2-02": [
+          [49, -92],
+          [233, -92],
+          [238, -90], [242, -85],
+          [250, 49],
+          [173, 49],
+          [172, 54],
+          [169, 74], [160, 95], [146, 112], [125, 124],
+          [100, 129], [73, 124], [44, 111], [14, 92], [-2, 79],
+          [-12, 89],
+          [-12, -63],
+          [49, -63]
+        ]
+      };
+
+      // =========================================================================
+      // 4. 100% CAD-VERIFIED FOOTPRINT POLYGONS IN THREE.Shape (sx, sy) METERS
+      //    +sx = local East, +sy = local North (-Z), -sy = local South (+Z)
+      //    Rotation uses Three.js native CCW degrees:
+      //      rotDeg = +13° (CCW): WSW-ENE, south facade faces SSE
+      //      rotDeg = -23° (CW):  WNW-ESE, south facade faces SSW
+      //      rotDeg = -45° (CW):  NW-SE,   south facade faces SW
+      //      rotDeg = -66° (CW):  NNW-SSE, south/west facade faces WSW
+      // =========================================================================
+      const FOOTPRINTS = {
+        // ---- A. EAST PLOT (03A2-02) ----
+        // 东-6-1#楼: 49.0m × 15.0m dual-unit with 2.0m narrow south slot, symmetric north core bumps, NE micro-step
+        e6_1_slab: [
+          [-24.5, -7.5], [-1.0, -7.5], [-1.0, -2.5], [1.0, -2.5],
+          [1.0, -7.5], [24.5, -7.5], [24.5, 5.5], [21.0, 5.5],
+          [21.0, 9.0], [9.5, 9.0], [9.5, 7.5], [-9.5, 7.5],
+          [-9.5, 9.0], [-21.5, 9.0], [-21.5, 7.5], [-24.5, 7.5]
+        ],
+
+        // 东-7#楼: 53.0m total (West 25m 24F / Mid 15m 22F / East 13m 21F stepped back 6m from north), 2.0m narrow south slot
+        e7_west: [
+          [-26.5, -8.25], [-2.5, -8.25], [-2.5, -2.75], [-1.5, -2.75],
+          [-1.5, 8.25], [-26.5, 8.25]
+        ],
+        e7_mid: [
+          [-0.5, -8.25], [13.5, -8.25], [13.5, 8.25], [-1.5, 8.25],
+          [-1.5, -2.75], [-0.5, -2.75]
+        ],
+        e7_east: [
+          [13.5, -8.25], [26.5, -8.25], [26.5, 2.25], [13.5, 2.25]
+        ],
+
+        // 东-8#楼: Exact left-right mirror of 东-7#楼
+        e8_west: [
+          [-26.5, -8.25], [-13.5, -8.25], [-13.5, 2.25], [-26.5, 2.25]
+        ],
+        e8_mid: [
+          [-13.5, -8.25], [0.5, -8.25], [0.5, -2.75], [1.5, -2.75],
+          [1.5, 8.25], [-13.5, 8.25]
+        ],
+        e8_east: [
+          [2.5, -8.25], [26.5, -8.25], [26.5, 8.25], [1.5, 8.25],
+          [1.5, -2.75], [2.5, -2.75]
+        ],
+
+        // 东-5-1#楼: 48.0m × 14.5m dual-unit, flat west facade (-sy), 2.4m narrow east light-well slot (+sy)
+        e5_1_slab: [
+          [-24.0, -7.25], [24.0, -7.25], [24.0, 7.25], [18.5, 7.25],
+          [18.5, 8.75], [5.5, 8.75], [5.5, 7.25], [1.2, 7.25],
+          [1.2, 1.5], [-1.2, 1.5], [-1.2, 7.25], [-5.5, 7.25],
+          [-5.5, 8.75], [-18.5, 8.75], [-18.5, 7.25], [-24.0, 7.25]
+        ],
+
+        // 东-3#楼: Compact single-unit 23.0m × 14.5m with central north elevator core projection
+        e3_slab: [
+          [-11.5, -7.25], [11.5, -7.25], [11.5, 7.25], [5.0, 7.25],
+          [5.0, 9.25], [-5.0, 9.25], [-5.0, 7.25], [-11.5, 7.25]
+        ],
+
+        // 东-2# / 东-1# / 东-9#楼: 36.5m × 11.5m main slab + 8.5m × 5.5m NE two-step L-wing (17.0m east depth) + 0.8m south step
+        e_flat_L: [
+          [-18.25, -5.05], [-12.0, -5.05], [-12.0, -5.85], [12.0, -5.85],
+          [12.0, -5.05], [18.25, -5.05], [18.25, 11.15], [9.75, 11.15],
+          [9.75, 8.25], [6.5, 8.25], [6.5, 5.65], [-18.25, 5.65]
+        ],
+
+        // ---- B. WEST PLOT (03A1-05) ----
+        // 西-9#楼: 60.0m dual-unit with narrow SW lightwell slots & prominent SE NE-protruding wing
+        w9_double: [
+          [-30.0, -7.25], [-16.75, -7.25], [-16.75, -3.05], [-14.25, -3.05],
+          [-14.25, -7.25], [-0.5, -7.25], [-0.5, -6.25], [14.25, -6.25],
+          [14.25, -2.05], [16.75, -2.05], [16.75, -6.25], [30.0, -6.25],
+          [30.0, 9.25], [19.0, 9.25], [19.0, 5.25], [13.5, 5.25],
+          [13.5, 3.6], [11.0, 3.6], [11.0, 6.8], [1.5, 6.8],
+          [1.5, 5.25], [-11.5, 5.25], [-11.5, 3.6], [-14.0, 3.6],
+          [-14.0, 7.6], [-30.0, 7.6]
+        ],
+
+        // 西-1#楼: 35.5m main 23F slab + dual 22F NE wings
+        w1_main: [
+          [-17.75, -5.75], [17.75, -5.75], [17.75, 5.75],
+          [5.5, 5.75], [5.5, 7.25], [-5.5, 7.25], [-5.5, 5.75],
+          [-17.75, 5.75]
+        ],
+        w1_wing_nw: [
+          [-17.75, 5.75], [-9.25, 5.75], [-9.25, 9.85], [-17.75, 9.85]
+        ],
+        w1_wing_se: [
+          [9.25, 5.75], [17.75, 5.75], [17.75, 9.85], [9.25, 9.85]
+        ],
+
+        // 西-2# & 西-3#楼: 36.0m × 13.5m flat SW facade + stepped NE facade
+        w23_slab: [
+          [-18.0, -6.75], [18.0, -6.75], [18.0, 6.75], [14.0, 6.75],
+          [14.0, 8.25], [6.5, 8.25], [6.5, 7.25], [-7.5, 7.25],
+          [-7.5, 8.25], [-18.0, 8.25]
+        ],
+
+        // 西-5#楼: 27.5m × 14.5m compact dual-wing
+        w5_slab: [
+          [-13.75, -7.25], [-1.3, -7.25], [-1.3, -2.6], [1.3, -2.6],
+          [1.3, -7.25], [13.75, -7.25], [13.75, 5.8], [7.5, 5.8],
+          [7.5, 7.25], [-2.0, 7.25], [-2.0, 5.8], [-5.0, 5.8],
+          [-5.0, 7.25], [-13.75, 7.25]
+        ],
+
+        // 西-6-1#楼: 32.5m × 14.0m
+        w6_1_slab: [
+          [-16.25, -7.0], [-1.25, -7.0], [-1.25, -2.7], [1.25, -2.7],
+          [1.25, -7.0], [16.25, -7.0], [16.25, 7.0], [10.2, 7.0],
+          [10.2, 4.8], [7.8, 4.8], [7.8, 7.0], [-2.4, 7.0],
+          [-2.4, 4.8], [-4.8, 4.8], [-4.8, 7.0], [-16.25, 7.0]
+        ],
+
+        // 西-8#楼 (12F): 32.0m × 13.5m
+        w8_slab: [
+          [-16.0, -6.75], [-1.25, -6.75], [-1.25, -2.6], [1.25, -2.6],
+          [1.25, -6.75], [16.0, -6.75], [16.0, 6.75], [10.0, 6.75],
+          [10.0, 4.8], [7.8, 4.8], [7.8, 6.75], [-2.5, 6.75],
+          [-2.5, 4.8], [-4.8, 4.8], [-4.8, 6.75], [-16.0, 6.75]
+        ],
+
+        // 西-7-1#楼 (25F): 29.0m × 14.5m
+        w7_1_slab: [
+          [-14.5, -7.25], [-1.25, -7.25], [-1.25, -2.8], [1.25, -2.8],
+          [1.25, -7.25], [14.5, -7.25], [14.5, 7.25], [8.8, 7.25],
+          [8.8, 5.0], [6.6, 5.0], [6.6, 7.25], [-2.2, 7.25],
+          [-2.2, 5.0], [-4.4, 5.0], [-4.4, 7.25], [-14.5, 7.25]
+        ]
+      };
+
+      // =========================================================================
+      // 5. ALL 16 CAD-VERIFIED RESIDENTIAL BUILDINGS
+      //    rotDeg = Three.js native CCW degrees (rotation.y = degToRad(rotDeg))
+      // =========================================================================
+      const BUILDINGS = [
+        // ================= A. 03A2-02 EAST PLOT (8 BUILDINGS) =================
+        {
+          id: "东-6-1#楼",
+          name: "东-6-1#楼（西北角南退·23F）",
+          parcel: "03A2-02",
+          kind: "poly",
+          footprintKey: "e6_1_slab",
+          typology: "正东西向 (0°) 49.0m×15.0m 双单元 · 南侧2.0m窄采光槽 + 北向对称核心凸出 + 东北微退",
+          x: 15.0, z: -44.5, rotDeg: 0,
+          height: 80.0, floors: 23, stiltH: 5.2,
+          shortStilt: "首层架空 · 23F",
+          firePadInfo: "位于北侧，中心 (15, -58)，尺寸 50m × 10m，标高 3.10（西侧含回车场）。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m）；东端接 H=10.0m 风雨连廊北通构架二/7#楼；南面紧贴 6-2# 2F 物业/业委会（H=12.0m）。",
+          spacingInfo: "西距西红线 5.5m · 北距红线 14.0m · 北距 11#配电房 17.0m · 南距 5-1#楼 37.0m。",
+          roofCores: [[-13.0, 0.8, 9.6, 4.5], [12.5, 0.8, 9.6, 4.5]]
+        },
+        {
+          id: "东-7#楼",
+          name: "东-7#楼（北排中段·三段退台）",
+          parcel: "03A2-02",
+          kind: "stepped_poly",
+          typology: "正东西向 (0°) 53.0m×16.5m 三段退台（西24F/80m · 中22F/74m · 东21F/71m）· 东翼北退6m + 2.0m南窄槽",
+          x: 111.5, z: -77.0, rotDeg: 0,
+          stiltH: 5.2,
+          shortStilt: "首层架空 · 老年活动室/快件箱",
+          firePadInfo: "位于南侧，中心 (111.5, -60)，尺寸 52m × 10m，标高 6.50。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m），地面层含老年活动室、智能快件箱；北侧与西侧紧接构架二（H=10.0m）。",
+          spacingInfo: "西距 11#配电房 13.0m · 东距 8#楼 29.0m · 沿平凉路设构架二（H=10.0m）。",
+          tiers: [
+            { tag: "西段24F", footprintKey: "e7_west", height: 80.0, floors: 24, roofCore: [-14.0, 0.8, 10.0, 4.8] },
+            { tag: "中段22F", footprintKey: "e7_mid",  height: 74.0, floors: 22, roofCore: [6.0, 0.8, 8.2, 4.6] },
+            { tag: "东翼21F", footprintKey: "e7_east", height: 71.0, floors: 21, roofCore: null }
+          ]
+        },
+        {
+          id: "东-8#楼",
+          name: "东-8#楼（东北角·镜像三段退台）",
+          parcel: "03A2-02",
+          kind: "stepped_poly",
+          typology: "正东西向 (0°) 53.0m×16.5m 与7#左右镜像（西23F/74m · 中24F/77m · 东25F/80m）· 西翼北退6m",
+          x: 193.5, z: -77.0, rotDeg: 0,
+          stiltH: 5.2,
+          shortStilt: "首层架空 · 养育托管点",
+          firePadInfo: "位于南侧，中心 (193.5, -60)，尺寸 52m × 10m，标高 6.50。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m），地面层含养育托管点；北侧与西侧紧接构架二（H=10.0m）连通 7#楼。",
+          spacingInfo: "西距 7#楼 29.0m · 南距 9#楼 38.75m · 东北角贴圆弧红线退 3.0m 地库线。",
+          tiers: [
+            { tag: "西翼23F", footprintKey: "e8_west", height: 74.0, floors: 23, roofCore: null },
+            { tag: "中段24F", footprintKey: "e8_mid",  height: 77.0, floors: 24, roofCore: [-6.0, 0.8, 8.2, 4.6] },
+            { tag: "东段25F", footprintKey: "e8_east", height: 80.0, floors: 25, roofCore: [14.0, 0.8, 10.0, 4.8] }
+          ]
+        },
+        {
+          id: "东-5-1#楼",
+          name: "东-5-1#楼（西侧斜向·23F）",
+          parcel: "03A2-02",
+          kind: "poly",
+          footprintKey: "e5_1_slab",
+          typology: "NNW–SSE (-66°) 48.0m×14.5m 双单元 · 西立面平直 + 东侧2.4m窄采光槽",
+          x: 24.0, z: 27.0, rotDeg: -66,
+          height: 77.5, floors: 23, stiltH: 5.2,
+          shortStilt: "首层架空 · 23F",
+          firePadInfo: "位于西(WSW)侧，中心 (10, 32)，尺寸 48m × 10m，旋转 -66°，标高 6.00。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m）；北端接 5-2# 2F 物业与构架一（H=13.0m），南端直连 H=10.0m 风雨连廊通往东-3#。",
+          spacingInfo: "北距 6-1#楼 37.0m · 西距 10#配电房 15.0m · 东距 12#文保点 14.0m · 东南距 3#楼 13.0m。",
+          roofCores: [[-12.0, 0.6, 9.2, 4.4], [12.0, 0.6, 9.2, 4.4]]
+        },
+        {
+          id: "东-3#楼",
+          name: "东-3#楼（西南角紧凑点板·23F）",
+          parcel: "03A2-02",
+          kind: "poly",
+          footprintKey: "e3_slab",
+          typology: "WNW–ESE (-23°) 23.0m×14.5m 紧凑单单元 · 北侧中央电梯核心凸出",
+          x: 66.0, z: 75.0, rotDeg: -23,
+          height: 77.5, floors: 23, stiltH: 5.2,
+          shortStilt: "首层架空 · 23F",
+          firePadInfo: "位于南(SSW)侧，中心 (60, 91)，尺寸 24m × 10m，旋转 -23°，标高 6.50。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m）；西北接 5-1# 风雨连廊（H=10.0m），东南接风雨连廊（H=10.0m）通往 2#。",
+          spacingInfo: "西北距 5-1#楼 13.0m · 东距 2#楼 13.0m · 北距 12#文保点 14.0m · 南临 03A2-03 规划广场用地。",
+          roofCores: [[0, 1.0, 9.5, 4.4]]
+        },
+        {
+          id: "东-2#楼",
+          name: "东-2#楼（南排中段·36.5m L翼）",
+          parcel: "03A2-02",
+          kind: "poly",
+          footprintKey: "e_flat_L",
+          typology: "WSW–ENE (+13° 南偏东) 36.5m×11.5m 主体 + 8.5m×5.5m 东北两级L翼(深17.0m) + 0.8m南立面微转折",
+          x: 112.0, z: 85.0, rotDeg: 13,
+          height: 77.5, floors: 22, stiltH: 5.2,
+          shortStilt: "首层架空 · 22F",
+          firePadInfo: "位于南(SSE)侧，中心 (116, 102)，尺寸 36m × 10m，旋转 +13°，标高 6.50（贴合南弧红线内侧）。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m）；西南接 3# 风雨连廊，东北角经 NNW 向风雨连廊（H=10.0m）沿下沉庭院东缘连通 1#。",
+          spacingInfo: "西距 3#楼 13.0m · 紧邻南侧弧形红线与 03A2-03 规划广场用地 · 北望中央 -3.15m 下沉庭院。",
+          roofCores: [[0.5, 0.4, 12.0, 4.2]]
+        },
+        {
+          id: "东-1#楼",
+          name: "东-1#楼（中东段·36.5m L翼）",
+          parcel: "03A2-02",
+          kind: "poly",
+          footprintKey: "e_flat_L",
+          typology: "WSW–ENE (+13° 南偏东) 36.5m×11.5m/17.0m · 与东-2#/9#完全同户型",
+          x: 165.0, z: 9.0, rotDeg: 13,
+          height: 77.5, floors: 22, stiltH: 5.2,
+          shortStilt: "首层架空 · 22F",
+          firePadInfo: "位于南(SSE)侧，中心 (169, 26)，尺寸 36m × 10m，旋转 +13°，标高 6.50（完整位于 Z=54 水平红线以北）。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m）；西南角接 2# NNW 风雨连廊，东端经 Z 形风雨连廊（H=10.0m）连通 9#。",
+          spacingInfo: "东北距 9#楼 13.0m · 南接 2#楼 NNW 连廊 · 西临中央 -3.15m 下沉庭院。",
+          roofCores: [[0.5, 0.4, 12.0, 4.2]]
+        },
+        {
+          id: "东-9#楼",
+          name: "东-9#楼（东侧通北路·36.5m L翼）",
+          parcel: "03A2-02",
+          kind: "poly",
+          footprintKey: "e_flat_L",
+          typology: "WSW–ENE (+13° 南偏东) 36.5m×11.5m/17.0m · 与东-1#/2#完全同户型",
+          x: 216.0, z: -21.0, rotDeg: 13,
+          height: 77.5, floors: 22, stiltH: 5.2,
+          shortStilt: "首层架空 · 22F",
+          firePadInfo: "位于南(SSE)侧，中心 (220, -4)，尺寸 36m × 10m，旋转 +13°，标高 6.50。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=6.650m）；西端接 1# Z形风雨连廊；东南侧临通北路设构架四（H=10.0m）。",
+          spacingInfo: "西南距 1#楼 13.0m · 北距 8#楼 38.75m · 东距通北路红线 6.0m。",
+          roofCores: [[0.5, 0.4, 12.0, 4.2]]
+        },
+
+        // ================= B. 03A1-05 WEST PLOT (8 BUILDINGS) =================
+        {
+          id: "西-9#楼",
+          name: "西-9#楼（西北顶角·60m双单元）",
+          parcel: "03A1-05",
+          kind: "poly",
+          footprintKey: "w9_double",
+          typology: "NW–SE (-45°) 60.0m 双单元错动 · 西南双窄采光槽 + 东南端东北向突出翼",
+          x: -214.0, z: -67.0, rotDeg: -45,
+          height: 64.3, floors: 19, stiltH: 5.2,
+          shortStilt: "首层架空 · 含综合通信机房",
+          firePadInfo: "位于西南侧（与回车场结合），标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m），含综合通信机房；东南端直连 H=6.0m 斜向网格连廊。",
+          spacingInfo: "西北山墙退北/西红线各约 3.0m · 西南距西-1#楼 41.0m（主体）/ 36.9m（22F双翼）· 东北距 4#配电房 9.0m。",
+          roofCores: [[-15.5, 0.4, 9.0, 4.2], [15.0, 0.8, 9.0, 4.2]]
+        },
+        {
+          id: "西-1#楼",
+          name: "西-1#楼（西南角·23F+双22F北翼）",
+          parcel: "03A1-05",
+          kind: "stepped_poly",
+          typology: "NW–SE (-45° 与9#平行) 35.5m平直西南主体(23F/77.5m) + 东北两端22F/73.8m双凸翼",
+          x: -232.0, z: -8.0, rotDeg: -45,
+          stiltH: 5.2,
+          shortStilt: "首层架空 · 23F/22F双翼",
+          firePadInfo: "位于东北侧，尺寸 36m × 10m，标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m）；紧邻西侧人行出入口连廊亭，东南经 L 形连廊连通西-2#。",
+          spacingInfo: "东北距西-9#楼 41.0m（主体）/ 36.9m（22F双翼）· 东距西-2#楼约 18m。",
+          tiers: [
+            { tag: "主体23F", footprintKey: "w1_main",    height: 77.5, floors: 23, roofCore: [0, 0.4, 10.8, 4.0] },
+            { tag: "西北翼22F", footprintKey: "w1_wing_nw", height: 73.8, floors: 22, roofCore: null },
+            { tag: "东南翼22F", footprintKey: "w1_wing_se", height: 73.8, floors: 22, roofCore: null }
+          ]
+        },
+        {
+          id: "西-2#楼",
+          name: "西-2#楼（南排中段·36m板楼）",
+          parcel: "03A1-05",
+          kind: "poly",
+          footprintKey: "w23_slab",
+          typology: "NW–SE (-45°) 36.0m×13.5m 平直西南立面 + 阶梯东北立面",
+          x: -186.0, z: 17.0, rotDeg: -45,
+          height: 77.5, floors: 23, stiltH: 5.2,
+          shortStilt: "首层架空 · 23F",
+          firePadInfo: "位于东北侧，尺寸 36m × 10m，标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m）；东南直连宽体连廊与构架三（H=10.0m）。",
+          spacingInfo: "西距西-1#楼约 18m（容纳 1.10m 下沉庭院）· 东距西-3#楼约 15m。",
+          roofCores: [[0, 0.5, 10.5, 4.2]]
+        },
+        {
+          id: "西-3#楼",
+          name: "西-3#楼（南排中东·36m板楼）",
+          parcel: "03A1-05",
+          kind: "poly",
+          footprintKey: "w23_slab",
+          typology: "NW–SE (-45°) 36.0m×13.5m 与西-2#同户型",
+          x: -141.0, z: 41.0, rotDeg: -45,
+          height: 77.5, floors: 23, stiltH: 5.2,
+          shortStilt: "首层架空 · 23F",
+          firePadInfo: "位于东北侧，尺寸 36m × 10m，标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m）；西北接构架三，东北接中庭网格连廊。",
+          spacingInfo: "西距西-2#楼约 15m · 东距西-5#楼约 28m · 东北距中心连廊 27.0m。",
+          roofCores: [[0, 0.5, 10.5, 4.2]]
+        },
+        {
+          id: "西-5#楼",
+          name: "西-5#楼（东南角·紧凑双翼）",
+          parcel: "03A1-05",
+          kind: "poly",
+          footprintKey: "w5_slab",
+          typology: "NW–SE (-45°) 27.5m×14.5m 紧凑双翼 · 西南2.6m窄槽",
+          x: -90.0, z: 56.0, rotDeg: -45,
+          height: 77.5, floors: 23, stiltH: 5.2,
+          shortStilt: "首层架空 · 23F",
+          firePadInfo: "位于西南侧（与回车场结合），标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m）；西北接 H=6.0m 连廊与构架一（H=10.0m）。",
+          spacingInfo: "西北距 6-2# 配套用房 23.0m · 东临规划景星路（宽 24.0m）。",
+          roofCores: [[-6.0, 0.8, 7.6, 4.0], [6.0, 0.8, 7.6, 4.0]]
+        },
+        {
+          id: "西-8#楼",
+          name: "西-8#楼（北排中段·12F低密）",
+          parcel: "03A1-05",
+          kind: "poly",
+          footprintKey: "w8_slab",
+          typology: "NW–SE (-45°) 32.0m×13.5m 西地块唯一12F低密小高层",
+          x: -153.0, z: -64.0, rotDeg: -45,
+          height: 44.2, floors: 12, stiltH: 5.2,
+          shortStilt: "首层架空 · 12F低密",
+          firePadInfo: "位于西南侧，尺寸 32m × 10m，标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m）；东南沿 52.6m 中轴连廊直通西-6-1#。",
+          spacingInfo: "北距平凉路红线 5.5m · 西距 4#配电房 14.0m/24.0m · 东南距西-6-1#楼 52.6m。",
+          roofCores: [[0, 0.8, 9.0, 4.0]]
+        },
+        {
+          id: "西-7-1#楼",
+          name: "西-7-1#楼（东北角·25F地标）",
+          parcel: "03A1-05",
+          kind: "poly",
+          footprintKey: "w7_1_slab",
+          typology: "NNW–SSE (-55° 更陡) 29.0m×14.5m 西地块最高25F",
+          x: -81.0, z: -56.0, rotDeg: -55,
+          height: 80.0, floors: 25, stiltH: 5.2,
+          shortStilt: "首层架空 · 25F最高",
+          firePadInfo: "位于西南侧（含回车场），尺寸 29m × 10m，标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m）；西侧接 H=6.0m 折线连廊通往中庭。",
+          spacingInfo: "西北距 10#平凉路250号 14.0m · 东距景星路红线 3.0m · 北邻 7-2#配套商业。",
+          roofCores: [[0, 0.8, 8.8, 4.2]]
+        },
+        {
+          id: "西-6-1#楼",
+          name: "西-6-1#楼（东排中南·24F）",
+          parcel: "03A1-05",
+          kind: "poly",
+          footprintKey: "w6_1_slab",
+          typology: "NW–SE (-45°) 32.5m×14.0m · 西南直连有机曲线6-2#配套用房",
+          x: -100.0, z: -10.0, rotDeg: -45,
+          height: 80.0, floors: 24, stiltH: 5.2,
+          shortStilt: "首层架空 · 含智能快件箱",
+          firePadInfo: "位于东北侧，尺寸 32m × 10m，标高 6.90。",
+          stiltInfo: "首层架空（高 5.2m，±0.000=7.000m），含智能快件箱；西南直连 6-2# 1F 配套用房（H=10.0m）。",
+          spacingInfo: "西北距西-8#楼 52.6m · 东北距 7-3#商业 13.0m · 6-2# 东南距西-5# 23.0m。",
+          roofCores: [[-7.2, 0.6, 8.0, 4.0], [7.2, 0.6, 8.0, 4.0]]
+        }
+      ];
+
+      // =========================================================================
+      // 6. ALL FIRE-FIGHTING CLIMBING PADS (消防登高场地) & FIRE RING ROADS
+      //    arrowDir: +1 means rescue arrows on +sy (local North) edge pointing North,
+      //              -1 means rescue arrows on -sy (local South) edge pointing South.
+      // =========================================================================
+      const FIRE_CLIMBING_PADS = [
+        // ---- A. 8 EAST PARCEL FIRE-FIGHTING CLIMBING PADS (03A2-02) ----
+        { id: "E-FP-6-1", title: "6-1# 消防登高场地", elev: "3.10", extra: "回车场", x: 15.0,  z: -58.0, w: 50, d: 10, rotDeg: 0,   arrowDir: -1 },
+        { id: "E-FP-7",   title: "7# 消防登高场地",   elev: "6.50", extra: "",      x: 111.5, z: -60.0, w: 52, d: 10, rotDeg: 0,   arrowDir: 1  },
+        { id: "E-FP-8",   title: "8# 消防登高场地",   elev: "6.50", extra: "",      x: 193.5, z: -60.0, w: 52, d: 10, rotDeg: 0,   arrowDir: 1  },
+        { id: "E-FP-5-1", title: "5-1# 消防登高场地", elev: "6.00", extra: "",      x: 10.0,  z: 32.0,  w: 48, d: 10, rotDeg: -66, arrowDir: 1  },
+        { id: "E-FP-3",   title: "3# 消防登高场地",   elev: "6.50", extra: "",      x: 60.0,  z: 91.0,  w: 24, d: 10, rotDeg: -23, arrowDir: 1  },
+        { id: "E-FP-2",   title: "2# 消防登高场地",   elev: "6.50", extra: "",      x: 116.0, z: 102.0, w: 36, d: 10, rotDeg: 13,  arrowDir: 1  },
+        { id: "E-FP-1",   title: "1# 消防登高场地",   elev: "6.50", extra: "",      x: 169.0, z: 26.0,  w: 36, d: 10, rotDeg: 13,  arrowDir: 1  },
+        { id: "E-FP-9",   title: "9# 消防登高场地",   elev: "6.50", extra: "",      x: 220.0, z: -4.0,  w: 36, d: 10, rotDeg: 13,  arrowDir: 1  },
+
+        // ---- B. 8 WEST PARCEL FIRE-FIGHTING CLIMBING PADS (03A1-05, elev 6.90) ----
+        { id: "W-FP-9",   title: "西9# 消防登高场地", elev: "6.90", extra: "回车场", x: -225.0, z: -56.0, w: 46, d: 10, rotDeg: -45, arrowDir: 1  },
+        { id: "W-FP-1",   title: "西1# 消防登高场地", elev: "6.90", extra: "",      x: -220.0, z: -20.0, w: 36, d: 10, rotDeg: -45, arrowDir: -1 },
+        { id: "W-FP-2",   title: "西2# 消防登高场地", elev: "6.90", extra: "",      x: -174.0, z: 5.0,   w: 36, d: 10, rotDeg: -45, arrowDir: -1 },
+        { id: "W-FP-3",   title: "西3# 消防登高场地", elev: "6.90", extra: "",      x: -129.0, z: 29.0,  w: 36, d: 10, rotDeg: -45, arrowDir: -1 },
+        { id: "W-FP-5",   title: "西5# 消防登高场地", elev: "6.90", extra: "回车场", x: -102.0, z: 68.0,  w: 28, d: 10, rotDeg: -45, arrowDir: 1  },
+        { id: "W-FP-8",   title: "西8# 消防登高场地", elev: "6.90", extra: "",      x: -165.0, z: -52.0, w: 32, d: 10, rotDeg: -45, arrowDir: 1  },
+        { id: "W-FP-7-1", title: "西7-1# 消防登高场地", elev: "6.90", extra: "回车场", x: -94.0, z: -47.0, w: 29, d: 10, rotDeg: -55, arrowDir: 1 },
+        { id: "W-FP-6-1", title: "西6-1# 消防登高场地", elev: "6.90", extra: "",      x: -88.0,  z: -22.0, w: 32, d: 10, rotDeg: -45, arrowDir: -1 }
+      ];
+
+      // Subtle 5m-wide fire lane loops connecting all climbing pads
+      const FIRE_LANE_POLYLINES = [
+        // East Parcel fire ring road entering from Tongbei Rd beside 构架四
+        [
+          [254, 42], [234, 42], [210, 32], [190, 28],
+          [169, 30], [154, 44], [150, 74], [140, 98],
+          [116, 108], [86, 108], [60, 96], [34, 82],
+          [10, 56], [4, 24], [-4, -10], [-8, -58], [15, -58],
+          [56, -58], [111.5, -60], [193.5, -60], [234, -56], [238, -16], [220, -4], [202, 18], [210, 32]
+        ],
+        // West Parcel internal fire lane loop
+        [
+          [-162, -95], [-162, -74], [-180, -56], [-225, -56],
+          [-244, -36], [-234, -16], [-212, -16], [-174, 5],
+          [-129, 29], [-102, 68], [-82, 50], [-82, 14],
+          [-88, -22], [-94, -47], [-124, -68], [-162, -74]
+        ]
+      ];
+
+      // =========================================================================
+      // 7. WIND-RAIN CORRIDORS (风雨连廊) & ARCHITECTURAL CANOPIES (构架)
+      // =========================================================================
+      function rotatedRectXZ(cx, cz, w, d, rotCCWdeg) {
+        const rad = rotCCWdeg * Math.PI / 180;
+        const c = Math.cos(rad), s = Math.sin(rad);
+        const hw = w * 0.5, hd = d * 0.5;
+        return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(function (p) {
+          // Local (sx, sy) with Three.js CCW rotation +rad around Y -> world (x, z)
+          const wx = p[0] * c + p[1] * s;
+          const wz = -p[0] * s + p[1] * c;
+          return [cx + wx, cz + wz];
+        });
+      }
+
+      const WIND_RAIN_CORRIDORS = [
+        // ---- A. EAST PLOT (03A2-02): 5 Segments H=10.0m ----
+        {
+          id: "E-Corr-6to7",
+          label: "东-风雨连廊 H=10.0m",
+          height: 10.0, width: 4.2,
+          points: [[39.5, -44.5], [78.0, -44.5], [78.0, -77.0], [85.0, -77.0]],
+          labelPos: [78.0, 11.4, -60.0]
+        },
+        {
+          id: "E-Corr-5to3",
+          label: "东-风雨连廊 H=10.0m",
+          height: 10.0, width: 4.4,
+          points: [[36.0, 48.0], [55.0, 68.0]],
+          labelPos: [45.5, 11.4, 58.0]
+        },
+        {
+          id: "E-Corr-3to2",
+          label: "东-风雨连廊 H=10.0m",
+          height: 10.0, width: 4.4,
+          points: [[76.5, 80.5], [88.0, 86.5], [95.0, 87.5]],
+          labelPos: [86.0, 11.4, 86.0]
+        },
+        {
+          id: "E-Corr-2to1",
+          label: "东-风雨连廊 H=10.0m",
+          height: 10.0, width: 4.4,
+          points: [[130.0, 74.0], [136.0, 72.5], [142.0, 15.0], [147.0, 13.5]],
+          labelPos: [139.0, 11.4, 44.0]
+        },
+        {
+          id: "E-Corr-1to9",
+          label: "东-风雨连廊 H=10.0m",
+          height: 10.0, width: 4.4,
+          points: [[183.0, 4.5], [193.0, 2.0], [190.0, -15.5], [198.5, -17.5]],
+          labelPos: [191.5, 11.4, -6.5]
+        },
+
+        // ---- B. WEST PLOT (03A1-05): Diagonal H=6.0m Grid ----
+        {
+          id: "W-Corr-1-NW",
+          label: "西-风雨连廊 H=6.0m",
+          height: 6.0, width: 3.8,
+          points: [[-244, -22], [-222, -44], [-194, -16], [-194, 8]],
+          labelPos: [-210, 7.2, -32]
+        },
+        {
+          id: "W-Corr-1-to-2",
+          label: "",
+          height: 6.0, width: 3.8,
+          points: [[-216, 8], [-207, -1], [-198, 8]],
+          labelPos: null
+        },
+        {
+          id: "W-Corr-9SE-Grid",
+          label: "西-风雨连廊 H=6.0m",
+          height: 6.0, width: 3.8,
+          points: [[-190, -43], [-170, -23], [-146, -47], [-136, -37]],
+          labelPos: [-170, 7.2, -23]
+        },
+        {
+          id: "W-Corr-8-to-6-1",
+          label: "西-风雨连廊 H=6.0m",
+          height: 6.0, width: 4.0,
+          points: [[-141, -52], [-110, -20]],
+          labelPos: [-125, 7.2, -36]
+        },
+        {
+          id: "W-Corr-7-1-to-Grid",
+          label: "",
+          height: 6.0, width: 3.8,
+          points: [[-93, -58], [-122, -30]],
+          labelPos: null
+        },
+        {
+          id: "W-Corr-SouthGrid",
+          label: "西-风雨连廊 H=6.0m",
+          height: 6.0, width: 4.0,
+          points: [[-174, 28], [-156, 20], [-134, 4], [-100, 44]],
+          labelPos: [-134, 7.2, 4]
+        }
+      ];
+
+      const ARCHITECTURAL_CANOPIES = [
+        // ---- A. EAST PLOT: 构架一 (13m), 构架二/三/四 (10m) ----
+        {
+          id: "E-Canopy-1",
+          label: "东-构架一 H=13.0m",
+          height: 13.0,
+          poly: [[-12, -36], [34, -36], [34, -12], [28, -12], [28, 4], [10, 4], [10, -10], [-12, -10]],
+          labelPos: [12, 14.5, -20]
+        },
+        {
+          id: "E-Canopy-2",
+          label: "东-构架二 H=10.0m",
+          height: 10.0,
+          poly: [[54, -92], [234, -92], [240, -86], [240, -76], [168, -76], [168, -68], [138, -68], [138, -76], [85, -76], [85, -70], [54, -70]],
+          labelPos: [152.5, 11.5, -79]
+        },
+        {
+          id: "E-Canopy-3",
+          label: "东-构架三 H=10.0m",
+          height: 10.0,
+          poly: [[114, -26], [130, -25.5], [129.5, -6], [113.5, -6.5]],
+          labelPos: [122, 11.5, -16]
+        },
+        {
+          id: "E-Canopy-4",
+          label: "东-构架四 H=10.0m",
+          height: 10.0,
+          // SE corner (216..248, 18..50) with rounded NW corner
+          poly: [
+            [224, 18], [248, 18], [248, 50], [216, 50],
+            [216, 26], [218, 21], [221, 19]
+          ],
+          labelPos: [232, 11.5, 34]
+        },
+
+        // ---- B. WEST PLOT: 2 Large H=7.0m Pavilions + 构架一~三 ----
+        {
+          id: "W-Pav-WestEntry",
+          label: "入口连廊亭 H=6.0m",
+          height: 6.0,
+          isCorridorNode: true,
+          poly: [[-250, -32], [-241, -32], [-241, -20], [-250, -20]],
+          labelPos: [-245.5, 7.2, -26]
+        },
+        {
+          id: "W-Pavilion-7m-NE",
+          label: "风雨连廊亭 H=7.0m",
+          height: 7.0,
+          isCorridorNode: true,
+          poly: rotatedRectXZ(-142, -16, 17, 10.0, -45),
+          labelPos: [-142, 8.4, -16]
+        },
+        {
+          id: "W-Pavilion-7m-SW",
+          label: "风雨连廊亭 H=7.0m",
+          height: 7.0,
+          isCorridorNode: true,
+          poly: rotatedRectXZ(-160, 10, 17, 10.0, -45),
+          labelPos: [-160, 8.4, 10]
+        },
+        {
+          id: "W-Corr-Wide-23",
+          label: "宽体连廊 H=6.0m",
+          height: 6.0,
+          isCorridorNode: true,
+          poly: rotatedRectXZ(-163, 29, 13.5, 9.0, -45),
+          labelPos: [-163, 7.4, 29]
+        },
+        {
+          id: "W-Canopy-3",
+          label: "西-构架三 H=10.0m",
+          height: 10.0,
+          poly: rotatedRectXZ(-169, 37, 13.5, 8.5, -45),
+          labelPos: [-169, 11.5, 37]
+        },
+        {
+          id: "W-Canopy-1",
+          label: "西-构架一 H=10.0m",
+          height: 10.0,
+          poly: [[-102, 22], [-66, 20], [-70, 52], [-74, 80], [-82, 78], [-78, 52], [-102, 34]],
+          labelPos: [-82, 11.4, 42]
+        },
+        {
+          id: "W-Canopy-2",
+          label: "西-构架二 H=4.5m",
+          height: 4.5,
+          poly: [[-172, -88], [-162, -88], [-162, -73], [-172, -73]],
+          labelPos: [-167, 6.0, -80]
+        }
+      ];
+
+      // =========================================================================
+      // 8. COMMERCIAL & ANCILLARY WIREFRAME BOXES
+      // =========================================================================
+      const COMMERCIAL_AND_CONTEXT = [
+        // ---- C. 03A2-01 MIDDLE COMMERCIAL PARCEL (Simple Amber Wireframes) ----
+        { label: "3-1# 颐庆里 2F H=9.2m", x: -24, z: -83, w: 26, d: 12, h: 9.2, rotDeg: 0, showLabel: true, kind: "comm" },
+        { label: "3-2# 颐庆里 2F H=9.8m", x: -24, z: -67, w: 24, d: 12, h: 9.8, rotDeg: 0, showLabel: true, kind: "comm" },
+        { label: "4# 张卓仁旧居 2F H=10.25m", x: 18, z: -82, w: 20, d: 14, h: 10.25, rotDeg: 0, showLabel: true, kind: "comm" },
+        { label: "1#商业 2F H=10.0m", x: -26, z: -8, w: 18, d: 18, h: 10.0, rotDeg: -2, showLabel: true, kind: "comm" },
+        { label: "1#商业 4F H=17.0m", x: -27, z: 14, w: 20, d: 22, h: 17.0, rotDeg: -2, showLabel: true, kind: "comm" },
+        { label: "1#商业 5F H=20.5m", x: -30, z: 40, w: 22, d: 28, h: 20.5, rotDeg: -3, showLabel: true, kind: "comm" },
+        { label: "1#商业 3F H=13.5m", x: -19, z: 48, w: 9, d: 14, h: 13.5, rotDeg: -3, showLabel: true, kind: "comm" },
+        { label: "1#酒店/商业及配套 6F H=24.0m", x: -36, z: 88, w: 28, d: 56, h: 24.0, rotDeg: -4, showLabel: true, kind: "comm" },
+
+        // ---- A. EAST PLOT ANCILLARY & HERITAGE WIREFRAMES ----
+        { label: "11# 配电房 1F H=10.0m", x: 59, z: -81, w: 24, d: 18, h: 10.0, rotDeg: 0, showLabel: true, kind: "ancillary" },
+        { label: "6-2# 物业/业委会 2F H=12.0m", x: 15, z: -31, w: 15, d: 11, h: 12.0, rotDeg: 0, showLabel: true, kind: "ancillary" },
+        { label: "5-2# 物业用房 2F H=12.0m", x: 16, z: -1, w: 14, d: 10, h: 12.0, rotDeg: 0, showLabel: true, kind: "ancillary" },
+        { label: "10# 配电房 1F H=10.0m", x: -8, z: 59, w: 11, d: 24, h: 10.0, rotDeg: 0, showLabel: true, kind: "ancillary" },
+        { label: "12# 福禄街81号文保点 2F H=10.75m", x: 55, z: 36, w: 15, d: 14, h: 10.75, rotDeg: 0, showLabel: true, kind: "heritage" },
+        { label: "燃气调压站", x: 243, z: 48, w: 6, d: 5, h: 3.2, rotDeg: 0, showLabel: true, kind: "ancillary" },
+
+        // ---- B. WEST PLOT ANCILLARY & COMMERCIAL WIREFRAMES ----
+        { label: "4# 配电房 1F H=10.0m", x: -188, z: -78, w: 22, d: 20, h: 10.0, rotDeg: 0, showLabel: true, kind: "ancillary" },
+        { label: "10# 平凉路250号 3F H=9.8m", x: -116, z: -84, w: 16, d: 18, h: 9.8, rotDeg: 0, showLabel: true, kind: "comm" },
+        { label: "7-2# 配套商业 1F H=5.2m", x: -78, z: -84, w: 12, d: 10, h: 5.2, rotDeg: 0, showLabel: true, kind: "comm" },
+        { label: "7-3# 配套商业 2F H=9.5m", x: -72, z: -22, w: 15, d: 22, h: 9.5, rotDeg: 0, showLabel: true, kind: "comm" },
+        { label: "6-2# 配套用房 1F H=10.0m", x: -116, z: 8, h: 10.0, rotDeg: -45, showLabel: true, kind: "organic_6_2" }
+      ];
+
+      const ROAD_LABELS = [
+        { text: "平 凉 路", x: 20, z: -112 },
+        { text: "规 划 景 星 路 (24m)", x: -53, z: 0 },
+        { text: "杨 树 浦 路", x: -175, z: 72 },
+        { text: "通 北 路", x: 268, z: -24 },
+        { text: "03A1-04 规划公共绿地", x: -278, z: -42 },
+        { text: "03A2-03地块规划广场用地（规划街坊通道）", x: 118, z: 148 },
+        { text: "西下沉庭院 (-4.90m)", x: -142, z: 2 },
+        { text: "东下沉庭院 (-3.15m)", x: 110, z: 22 }
+      ];
+
+      const GATE_LABELS = [
+        { text: "◀ 机动车出入口", x: 262, z: 32 },
+        { text: "◀ 消防出入口", x: 262, z: 46 }
+      ];
+
+      const PARCEL_LABELS = [
+        { text: "03A1-05 西地块", x: -158, z: -101 },
+        { text: "03A2-01 商业地块", x: -8, z: -101 },
+        { text: "03A2-02 东地块", x: 142, z: -101 }
+      ];
+
+      // =========================================================================
+      // 9. CUSTOM NATIVE DAMPED ORBIT / PAN / ZOOM CONTROLLER
+      // =========================================================================
+      class SmoothCameraController {
+        constructor(domElement, perspCam, orthoCam) {
+          this.dom = domElement;
+          this.perspCam = perspCam;
+          this.orthoCam = orthoCam;
+          this.mode = "perspective";
+
+          this.target = new THREE.Vector3(115, 0, 20);
+          this.spherical = new THREE.Spherical(300, 0.78, 0.0);
+          this.desiredTarget = this.target.clone();
+          this.desiredSpherical = this.spherical.clone();
+          this.orthoZoom = 0.80;
+          this.desiredOrthoZoom = 0.80;
+
+          this.damping = 0.1;
+          this.isDragging = false;
+          this.dragMode = "orbit";
+          this.prevX = 0;
+          this.prevY = 0;
+          this.downX = 0;
+          this.downY = 0;
+          this.pinchDist = 0;
+          this.onClickCallback = null;
+
+          this._bindEvents();
+          this.syncImmediate();
+        }
+
+        getActiveCamera() {
+          return this.mode === "ortho" ? this.orthoCam : this.perspCam;
+        }
+
+        setView(posVec, targetVec, mode, orthoZoomVal) {
+          this.mode = mode || "perspective";
+          this.desiredTarget.copy(targetVec);
+          if (this.mode === "ortho") {
+            this.desiredOrthoZoom = orthoZoomVal || 0.80;
+            this.orthoCam.position.set(targetVec.x, 680, targetVec.z);
+            this.orthoCam.up.set(0, 0, -1);
+            this.orthoCam.lookAt(targetVec.x, 0, targetVec.z);
+          } else {
+            const offset = posVec.clone().sub(targetVec);
+            this.desiredSpherical.setFromVector3(offset);
+            this.desiredSpherical.phi = THREE.MathUtils.clamp(this.desiredSpherical.phi, 0.08, Math.PI / 2 - 0.04);
+            this.desiredSpherical.radius = THREE.MathUtils.clamp(this.desiredSpherical.radius, 36, 1150);
+          }
+        }
+
+        syncImmediate() {
+          this.target.copy(this.desiredTarget);
+          this.spherical.copy(this.desiredSpherical);
+          this.orthoZoom = this.desiredOrthoZoom;
+          this._applyToCamera();
+        }
+
+        _applyToCamera() {
+          if (this.mode === "ortho") {
+            this.orthoCam.position.set(this.target.x, 680, this.target.z);
+            this.orthoCam.up.set(0, 0, -1);
+            this.orthoCam.lookAt(this.target.x, 0, this.target.z);
+            this.orthoCam.zoom = this.orthoZoom;
+            this.orthoCam.updateProjectionMatrix();
+          } else {
+            const offset = new THREE.Vector3().setFromSpherical(this.spherical);
+            this.perspCam.position.copy(this.target).add(offset);
+            this.perspCam.up.set(0, 1, 0);
+            this.perspCam.lookAt(this.target);
+          }
+        }
+
+        update() {
+          this.target.lerp(this.desiredTarget, this.damping);
+          this.spherical.radius += (this.desiredSpherical.radius - this.spherical.radius) * this.damping;
+          this.spherical.phi += (this.desiredSpherical.phi - this.spherical.phi) * this.damping;
+          this.spherical.theta += (this.desiredSpherical.theta - this.spherical.theta) * this.damping;
+          this.orthoZoom += (this.desiredOrthoZoom - this.orthoZoom) * this.damping;
+          this._applyToCamera();
+        }
+
+        _panByPixels(dx, dy) {
+          if (this.mode === "ortho") {
+            const worldPerPixel = (this.orthoCam.top - this.orthoCam.bottom) / (window.innerHeight * this.orthoZoom);
+            this.desiredTarget.x -= dx * worldPerPixel;
+            this.desiredTarget.z -= dy * worldPerPixel;
+            return;
+          }
+          const cam = this.perspCam;
+          const dist = this.desiredSpherical.radius;
+          const panSpeed = (2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov * 0.5))) / window.innerHeight;
+
+          const right = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0);
+          right.y = 0;
+          right.normalize();
+
+          const forward = new THREE.Vector3();
+          cam.getWorldDirection(forward);
+          forward.y = 0;
+          if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
+          forward.normalize();
+
+          this.desiredTarget.addScaledVector(right, -dx * panSpeed);
+          this.desiredTarget.addScaledVector(forward, dy * panSpeed);
+        }
+
+        _bindEvents() {
+          this.dom.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+          this.dom.addEventListener("pointerdown", (e) => {
+            if (e.pointerType === "touch") return;
+            this.isDragging = true;
+            this.prevX = this.downX = e.clientX;
+            this.prevY = this.downY = e.clientY;
+            this.dragMode = (e.button === 2 || e.button === 1 || e.shiftKey || this.mode === "ortho") ? "pan" : "orbit";
+          });
+
+          window.addEventListener("pointermove", (e) => {
+            if (!this.isDragging || e.pointerType === "touch") return;
+            const dx = e.clientX - this.prevX;
+            const dy = e.clientY - this.prevY;
+            this.prevX = e.clientX;
+            this.prevY = e.clientY;
+            if (this.dragMode === "pan") {
+              this._panByPixels(dx, dy);
+            } else {
+              this.desiredSpherical.theta -= dx * 0.0062;
+              this.desiredSpherical.phi = THREE.MathUtils.clamp(
+                this.desiredSpherical.phi - dy * 0.0062, 0.08, Math.PI / 2 - 0.04
+              );
+            }
+          });
+
+          window.addEventListener("pointerup", (e) => {
+            if (!this.isDragging || e.pointerType === "touch") return;
+            this.isDragging = false;
+            if (Math.hypot(e.clientX - this.downX, e.clientY - this.downY) < 5 && e.button === 0 && this.onClickCallback) {
+              this.onClickCallback(e.clientX, e.clientY);
+            }
+          });
+
+          this.dom.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            const factor = Math.pow(1.0012, e.deltaY);
+            if (this.mode === "ortho") {
+              this.desiredOrthoZoom = THREE.MathUtils.clamp(this.desiredOrthoZoom / factor, 0.35, 6.0);
+            } else {
+              this.desiredSpherical.radius = THREE.MathUtils.clamp(this.desiredSpherical.radius * factor, 36, 1150);
+            }
+          }, { passive: false });
+
+          this.dom.addEventListener("touchstart", (e) => {
+            if (e.touches.length === 1) {
+              this.isDragging = true;
+              this.dragMode = this.mode === "ortho" ? "pan" : "orbit";
+              this.prevX = this.downX = e.touches[0].clientX;
+              this.prevY = this.downY = e.touches[0].clientY;
+            } else if (e.touches.length === 2) {
+              this.isDragging = true;
+              this.dragMode = "pinch";
+              this.pinchDist = Math.hypot(
+                e.touches[0].clientX - e.touches[1].clientX,
+                e.touches[0].clientY - e.touches[1].clientY
+              );
+              this.prevX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+              this.prevY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+            }
+          }, { passive: true });
+
+          this.dom.addEventListener("touchmove", (e) => {
+            if (!this.isDragging) return;
+            e.preventDefault();
+            if (e.touches.length === 1 && this.dragMode !== "pinch") {
+              const dx = e.touches[0].clientX - this.prevX;
+              const dy = e.touches[0].clientY - this.prevY;
+              this.prevX = e.touches[0].clientX;
+              this.prevY = e.touches[0].clientY;
+              if (this.dragMode === "pan") this._panByPixels(dx, dy);
+              else {
+                this.desiredSpherical.theta -= dx * 0.007;
+                this.desiredSpherical.phi = THREE.MathUtils.clamp(
+                  this.desiredSpherical.phi - dy * 0.007, 0.08, Math.PI / 2 - 0.04
+                );
+              }
+            } else if (e.touches.length === 2) {
+              const dist = Math.hypot(
+                e.touches[0].clientX - e.touches[1].clientX,
+                e.touches[0].clientY - e.touches[1].clientY
+              );
+              const mx = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+              const my = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+              if (this.pinchDist > 0) {
+                const ratio = this.pinchDist / dist;
+                if (this.mode === "ortho") {
+                  this.desiredOrthoZoom = THREE.MathUtils.clamp(this.desiredOrthoZoom / ratio, 0.35, 6.0);
+                } else {
+                  this.desiredSpherical.radius = THREE.MathUtils.clamp(this.desiredSpherical.radius * ratio, 36, 1150);
+                }
+              }
+              this._panByPixels(mx - this.prevX, my - this.prevY);
+              this.pinchDist = dist;
+              this.prevX = mx;
+              this.prevY = my;
+            }
+          }, { passive: false });
+
+          this.dom.addEventListener("touchend", (e) => {
+            if (e.touches.length === 0) {
+              if (this.dragMode !== "pinch" && e.changedTouches.length === 1) {
+                const t = e.changedTouches[0];
+                if (Math.hypot(t.clientX - this.downX, t.clientY - this.downY) < 8 && this.onClickCallback) {
+                  this.onClickCallback(t.clientX, t.clientY);
+                }
+              }
+              this.isDragging = false;
+              this.pinchDist = 0;
+            }
+          });
+        }
+      }
+
+      // =========================================================================
+      // 10. SCENE STATE & ARCHITECTURAL WHITE MASSING MATERIALS
+      // =========================================================================
+      let scene, renderer, perspCamera, orthoCamera, camCtrl;
+      let sunLight, raycaster, pointer;
+      let residentialGroup, commGroup, corridorGroup, boundaryGroup, firePadGroup;
+      let buildingMeshes = new Map();
+      let stiltCoreMeshes = [];
+      let stiltEdgeLines = [];
+      let floorContourLines = [];
+      let selectedId = null;
+      let mats = {};
+
+      const layerState = {
+        firepads: true,
+        boundaries: true,
+        corridors: true,
+        stilt: false,
+        comm: true,
+        bldgLabels: true,
+        floors: true
+      };
+
+      const labelsLayer = document.getElementById("labels-layer");
+      const bldgLabelEls = new Map();
+      const corridorLabelEls = [];
+      const canopyLabelEls = [];
+      const commLabelEls = [];
+      const roadLabelEls = [];
+      const gateLabelEls = [];
+      const parcelLabelEls = [];
+
+      function initMaterials() {
+        mats = {
+          warmPlaster: new THREE.MeshStandardMaterial({
+            color: 0xf7f6f2, roughness: 0.74, metalness: 0.02,
+            polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+          }),
+          selectedPlaster: new THREE.MeshStandardMaterial({
+            color: 0xdbeafe, roughness: 0.48, metalness: 0.06,
+            emissive: 0x2563eb, emissiveIntensity: 0.16,
+            polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+          }),
+          stiltNormal: new THREE.MeshStandardMaterial({
+            color: 0x475569, roughness: 0.38, metalness: 0.16,
+            transparent: true, opacity: 0.88
+          }),
+          stiltHighlight: new THREE.MeshStandardMaterial({
+            color: 0x14b8a6, roughness: 0.24, metalness: 0.10,
+            emissive: 0x0d9488, emissiveIntensity: 0.56,
+            transparent: true, opacity: 0.88
+          }),
+          stiltSelected: new THREE.MeshStandardMaterial({
+            color: 0x1e40af, roughness: 0.3, metalness: 0.2
+          }),
+          stiltEdgeNormal: new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.42 }),
+          stiltEdgeHighlight: new THREE.LineBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 1.0 }),
+
+          columnWhite: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58, metalness: 0.04 }),
+          roofCore: new THREE.MeshStandardMaterial({
+            color: 0xe5e4de, roughness: 0.76, metalness: 0.04,
+            polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+          }),
+          edgeCharcoal: new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.90 }),
+          edgeSelected: new THREE.LineBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 1.0 }),
+          floorLine: new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.34 }),
+
+          // Covered Walkways & Canopies
+          corridorRoofTop: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65, metalness: 0.08 }),
+          corridorSoffitCyan: new THREE.MeshStandardMaterial({
+            color: 0x5eead4, roughness: 0.35, metalness: 0.12,
+            transparent: true, opacity: 0.65
+          }),
+          corridorEdge: new THREE.LineBasicMaterial({ color: 0x0f766e, transparent: true, opacity: 0.92 }),
+          corridorColumn: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.25 }),
+          canopyRoof: new THREE.MeshStandardMaterial({
+            color: 0xcbd5e1, roughness: 0.72, metalness: 0.08,
+            transparent: true, opacity: 0.88
+          }),
+          canopyEdge: new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.85 })
+        };
+      }
+
+      // =========================================================================
+      // 11. EXACT CAD POLYGON MASSING BUILDER
+      // =========================================================================
+      function makeShapeFromXY(pts) {
+        const shape = new THREE.Shape();
+        pts.forEach(function (pt, idx) {
+          if (idx === 0) shape.moveTo(pt[0], pt[1]);
+          else shape.lineTo(pt[0], pt[1]);
+        });
+        shape.closePath();
+        return shape;
+      }
+
+      function makeShapeFromWorldXZ(pts) {
+        const shape = new THREE.Shape();
+        pts.forEach(function (pt, idx) {
+          if (idx === 0) shape.moveTo(pt[0], -pt[1]);
+          else shape.lineTo(pt[0], -pt[1]);
+        });
+        shape.closePath();
+        return shape;
+      }
+
+      function polygonCentroid(pts) {
+        let sx = 0, sy = 0;
+        pts.forEach(function (p) { sx += p[0]; sy += p[1]; });
+        return [sx / pts.length, sy / pts.length];
+      }
+
+      function scalePolygonAround(pts, cx, cy, factor) {
+        return pts.map(function (p) {
+          return [cx + (p[0] - cx) * factor, cy + (p[1] - cy) * factor];
+        });
+      }
+
+      function appendExtrudedUnit(parent, opts) {
+        const pts = opts.pts;
+        const H = opts.height;
+        const floors = Math.max(2, Math.round(opts.floors));
+        const stiltH = Math.min(opts.stiltH || 5.2, H * 0.25);
+        const upperH = Math.max(2.0, H - stiltH);
+
+        const bodyMat = opts.isSelected ? mats.selectedPlaster : mats.warmPlaster;
+        const edgeMat = opts.isSelected ? mats.edgeSelected : mats.edgeCharcoal;
+        const stiltMat = opts.isSelected
+          ? mats.stiltSelected
+          : (layerState.stilt ? mats.stiltHighlight : mats.stiltNormal);
+
+        // 1. Recessed 5.2m Ground Stilt Core (首层架空)
+        const c = polygonCentroid(pts);
+        const stiltPts = scalePolygonAround(pts, c[0], c[1], 0.87);
+        const stiltGeom = new THREE.ExtrudeGeometry(makeShapeFromXY(stiltPts), {
+          depth: stiltH,
+          bevelEnabled: false
+        });
+        const stiltMesh = new THREE.Mesh(stiltGeom, stiltMat);
+        stiltMesh.rotation.x = -Math.PI / 2;
+        stiltMesh.castShadow = true;
+        stiltMesh.receiveShadow = true;
+        stiltMesh.userData = { buildingId: opts.id };
+        parent.add(stiltMesh);
+        stiltCoreMeshes.push(stiltMesh);
+
+        const stiltEdges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(stiltGeom, 15),
+          layerState.stilt ? mats.stiltEdgeHighlight : mats.stiltEdgeNormal
+        );
+        stiltEdges.rotation.x = -Math.PI / 2;
+        parent.add(stiltEdges);
+        stiltEdgeLines.push(stiltEdges);
+
+        // 2. Perimeter White Structural Pilotis Columns
+        const colGeom = new THREE.BoxGeometry(0.68, stiltH, 0.68);
+        for (let i = 0; i < pts.length; i++) {
+          const pA = pts[i];
+          const pB = pts[(i + 1) % pts.length];
+          const placeCol = function (sx, sy) {
+            const dx = c[0] - sx, dy = c[1] - sy;
+            const len = Math.hypot(dx, dy) || 1;
+            const ix = sx + (dx / len) * 0.4;
+            const iy = sy + (dy / len) * 0.4;
+            const col = new THREE.Mesh(colGeom, mats.columnWhite);
+            col.position.set(ix, stiltH * 0.5, -iy);
+            col.castShadow = true;
+            parent.add(col);
+          };
+          placeCol(pA[0], pA[1]);
+          const segLen = Math.hypot(pB[0] - pA[0], pB[1] - pA[1]);
+          if (segLen > 9.5) {
+            const steps = Math.floor(segLen / 8.0);
+            for (let s = 1; s < steps; s++) {
+              const t = s / steps;
+              placeCol(pA[0] + (pB[0] - pA[0]) * t, pA[1] + (pB[1] - pA[1]) * t);
+            }
+          }
+        }
+
+        // 3. Upper Tower Massing (2F to Roof)
+        const upperGeom = new THREE.ExtrudeGeometry(makeShapeFromXY(pts), {
+          depth: upperH,
+          bevelEnabled: false
+        });
+        const upperMesh = new THREE.Mesh(upperGeom, bodyMat);
+        upperMesh.rotation.x = -Math.PI / 2;
+        upperMesh.position.y = stiltH;
+        upperMesh.castShadow = true;
+        upperMesh.receiveShadow = true;
+        upperMesh.userData.buildingId = opts.id;
+        parent.add(upperMesh);
+
+        const upperEdges = new THREE.LineSegments(new THREE.EdgesGeometry(upperGeom, 12), edgeMat);
+        upperEdges.rotation.x = -Math.PI / 2;
+        upperEdges.position.y = stiltH;
+        parent.add(upperEdges);
+
+        // 4. Per-Floor Horizontal Contour Lines
+        const floorStep = upperH / Math.max(1, floors - 1);
+        const lineVerts = [];
+        for (let f = 0; f < floors - 1; f++) {
+          const y = stiltH + f * floorStep;
+          for (let i = 0; i < pts.length; i++) {
+            const p1 = pts[i];
+            const p2 = pts[(i + 1) % pts.length];
+            lineVerts.push(p1[0], y, -p1[1], p2[0], y, -p2[1]);
+          }
+        }
+        const flGeom = new THREE.BufferGeometry();
+        flGeom.setAttribute("position", new THREE.Float32BufferAttribute(lineVerts, 3));
+        const flLines = new THREE.LineSegments(flGeom, mats.floorLine);
+        flLines.visible = layerState.floors;
+        parent.add(flLines);
+        floorContourLines.push(flLines);
+
+        // 5. Rooftop Mechanical Cores
+        if (opts.roofCores && opts.roofCores.length > 0) {
+          const coreH = 2.4;
+          opts.roofCores.forEach(function (rc) {
+            if (!rc) return;
+            const cGeom = new THREE.BoxGeometry(rc[2], coreH, rc[3]);
+            const cMesh = new THREE.Mesh(cGeom, mats.roofCore);
+            cMesh.position.set(rc[0], H + coreH * 0.5, -rc[1]);
+            cMesh.castShadow = true;
+            cMesh.userData.buildingId = opts.id;
+            parent.add(cMesh);
+
+            const cEdges = new THREE.LineSegments(new THREE.EdgesGeometry(cGeom, 15), edgeMat);
+            cEdges.position.copy(cMesh.position);
+            parent.add(cEdges);
+          });
+        }
+      }
+
+      function buildBuildingGroup(b) {
+        const group = new THREE.Group();
+        group.userData = { id: b.id, parcel: b.parcel };
+        const isSelected = (b.id === selectedId);
+
+        if (b.kind === "stepped_poly" && Array.isArray(b.tiers)) {
+          b.tiers.forEach(function (tier) {
+            appendExtrudedUnit(group, {
+              id: b.id,
+              pts: FOOTPRINTS[tier.footprintKey],
+              height: tier.height,
+              floors: tier.floors,
+              stiltH: b.stiltH,
+              roofCores: tier.roofCore ? [tier.roofCore] : [],
+              isSelected: isSelected
+            });
+          });
+        } else {
+          appendExtrudedUnit(group, {
+            id: b.id,
+            pts: FOOTPRINTS[b.footprintKey],
+            height: b.height,
+            floors: b.floors,
+            stiltH: b.stiltH,
+            roofCores: b.roofCores || [],
+            isSelected: isSelected
+          });
+        }
+
+        group.position.set(b.x, 0.22, b.z);
+        group.rotation.y = THREE.MathUtils.degToRad(b.rotDeg);
+        return group;
+      }
+
+      function rebuildBuilding(b) {
+        const old = buildingMeshes.get(b.id);
+        if (old) {
+          residentialGroup.remove(old);
+          old.traverse(function (obj) {
+            if (obj.geometry) obj.geometry.dispose();
+          });
+        }
+        stiltCoreMeshes = stiltCoreMeshes.filter(function (m) { return m.parent !== null; });
+        stiltEdgeLines = stiltEdgeLines.filter(function (l) { return l.parent !== null; });
+        floorContourLines = floorContourLines.filter(function (l) { return l.parent !== null; });
+
+        const next = buildBuildingGroup(b);
+        residentialGroup.add(next);
+        buildingMeshes.set(b.id, next);
+      }
+
+      function syncStiltMaterials() {
+        stiltCoreMeshes.forEach(function (mesh) {
+          if (mesh.userData.buildingId === selectedId) {
+            mesh.material = mats.stiltSelected;
+          } else {
+            mesh.material = layerState.stilt ? mats.stiltHighlight : mats.stiltNormal;
+          }
+        });
+        stiltEdgeLines.forEach(function (line) {
+          line.material = layerState.stilt ? mats.stiltEdgeHighlight : mats.stiltEdgeNormal;
+        });
+      }
+
+      // =========================================================================
+      // 12. FIRE-FIGHTING CLIMBING PADS (消防登高场地) & FIRE RING ROAD BUILDER
+      // =========================================================================
+      function createFirePadTexture(pad) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 160;
+        const ctx = canvas.getContext("2d");
+
+        // Crisp architectural light-slate pad background
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle diagonal CAD hatch lines
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.10)";
+        ctx.lineWidth = 2;
+        for (let i = -160; i < 680; i += 24) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + 160, 160);
+          ctx.stroke();
+        }
+
+        // Crisp dashed coral/red CAD border
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 5;
+        ctx.setLineDash([14, 8]);
+        ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
+        ctx.setLineDash([]);
+
+        // Directional rescue triangles pointing toward the building facade
+        ctx.fillStyle = "#ef4444";
+        const triY = pad.arrowDir > 0 ? 18 : canvas.height - 18;
+        const tipY = pad.arrowDir > 0 ? 5 : canvas.height - 5;
+        [110, 256, 402].forEach(function (tx) {
+          ctx.beginPath();
+          ctx.moveTo(tx, tipY);
+          ctx.lineTo(tx - 13, triY);
+          ctx.lineTo(tx + 13, triY);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // Main label: 消防登高场地
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 28px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const mainText = pad.extra ? ("消防登高场地 · " + pad.extra) : "消防登高场地";
+        ctx.fillText(mainText, canvas.width * 0.5, 64);
+
+        // Elevation symbol + value (e.g. ▼ 6.50)
+        ctx.fillStyle = "#dc2626";
+        ctx.font = "bold 24px monospace";
+        ctx.fillText("▼ " + pad.elev + "m", canvas.width * 0.5, 108);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function buildFirePadsAndLanes() {
+        firePadGroup = new THREE.Group();
+
+        // 1. Subtle 5m-wide light-gray fire lane loop (y = 0.12)
+        const laneMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0, roughness: 0.92, metalness: 0.0
+        });
+        const laneBorderMat = new THREE.LineBasicMaterial({
+          color: 0x94a3b8, transparent: true, opacity: 0.65
+        });
+
+        FIRE_LANE_POLYLINES.forEach(function (pts) {
+          const w = 5.0;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const dx = p2[0] - p1[0];
+            const dz = p2[1] - p1[1];
+            const len = Math.hypot(dx, dz);
+            if (len < 0.5) continue;
+
+            const seg = new THREE.Mesh(new THREE.PlaneGeometry(len + w * 0.6, w), laneMat);
+            seg.rotation.x = -Math.PI / 2;
+            seg.rotation.z = Math.atan2(-dz, dx);
+            seg.position.set((p1[0] + p2[0]) * 0.5, 0.12, (p1[1] + p2[1]) * 0.5);
+            seg.receiveShadow = true;
+            firePadGroup.add(seg);
+          }
+
+          // Centerline guide
+          const linePts = pts.map(function (p) { return new THREE.Vector3(p[0], 0.14, p[1]); });
+          const centerLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(linePts),
+            laneBorderMat
+          );
+          firePadGroup.add(centerLine);
+        });
+
+        // 2. Crisp Canvas-Textured Fire-Fighting Climbing Pads (y = 0.18)
+        FIRE_CLIMBING_PADS.forEach(function (pad) {
+          const grp = new THREE.Group();
+          const tex = createFirePadTexture(pad);
+          const padMat = new THREE.MeshStandardMaterial({
+            map: tex, roughness: 0.85, metalness: 0.0
+          });
+
+          const plane = new THREE.Mesh(new THREE.PlaneGeometry(pad.w, pad.d), padMat);
+          plane.rotation.x = -Math.PI / 2;
+          plane.receiveShadow = true;
+          grp.add(plane);
+
+          // Crisp 3D dashed coral/red outline right at y = 0.03 above pad
+          const hw = pad.w * 0.5, hd = pad.d * 0.5;
+          const borderPts = [
+            new THREE.Vector3(-hw, 0.03, -hd),
+            new THREE.Vector3(hw, 0.03, -hd),
+            new THREE.Vector3(hw, 0.03, hd),
+            new THREE.Vector3(-hw, 0.03, hd),
+            new THREE.Vector3(-hw, 0.03, -hd)
+          ];
+          const borderLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(borderPts),
+            new THREE.LineDashedMaterial({ color: 0xef4444, dashSize: 2.2, gapSize: 1.2 })
+          );
+          borderLine.computeLineDistances();
+          grp.add(borderLine);
+
+          grp.position.set(pad.x, 0.18, pad.z);
+          grp.rotation.y = THREE.MathUtils.degToRad(pad.rotDeg);
+          firePadGroup.add(grp);
+        });
+
+        scene.add(firePadGroup);
+      }
+
+      // =========================================================================
+      // 13. ORGANIC 6-2# PAVILION & WIND-RAIN CORRIDORS / CANOPIES
+      // =========================================================================
+      function createOrganic62Geometry(height) {
+        const shape = new THREE.Shape();
+        shape.moveTo(-4.0, 8.0);
+        shape.lineTo(-4.0, 16.0);
+        shape.lineTo(4.0, 16.0);
+        shape.lineTo(4.0, 8.0);
+        shape.bezierCurveTo(10.5, 6.8, 12.6, 0.4, 10.4, -5.6);
+        shape.bezierCurveTo(8.4, -11.4, -1.6, -13.0, -7.8, -9.0);
+        shape.bezierCurveTo(-13.0, -5.4, -12.4, 5.6, -4.0, 8.0);
+        shape.closePath();
+
+        return new THREE.ExtrudeGeometry(shape, {
+          depth: height,
+          bevelEnabled: false,
+          curveSegments: 24
+        });
+      }
+
+      function buildCorridorsAndCanopies() {
+        corridorGroup = new THREE.Group();
+
+        WIND_RAIN_CORRIDORS.forEach(function (corr) {
+          const pts = corr.points;
+          const roofY = corr.height;
+          const topThick = 0.45;
+          const soffitThick = 0.25;
+          const colH = roofY - topThick - soffitThick;
+          const w = corr.width;
+          const colGeom = new THREE.CylinderGeometry(0.18, 0.18, colH, 8);
+
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const dx = p2[0] - p1[0];
+            const dz = p2[1] - p1[1];
+            const len = Math.hypot(dx, dz);
+            if (len < 0.5) continue;
+
+            const mx = (p1[0] + p2[0]) * 0.5;
+            const mz = (p1[1] + p2[1]) * 0.5;
+            const angle = Math.atan2(-dz, dx);
+
+            const roofGeom = new THREE.BoxGeometry(len + w * 0.36, topThick, w);
+            const roofMesh = new THREE.Mesh(roofGeom, mats.corridorRoofTop);
+            roofMesh.position.set(mx, roofY - topThick * 0.5, mz);
+            roofMesh.rotation.y = angle;
+            roofMesh.castShadow = true;
+            roofMesh.receiveShadow = true;
+            corridorGroup.add(roofMesh);
+
+            const roofEdges = new THREE.LineSegments(new THREE.EdgesGeometry(roofGeom, 15), mats.corridorEdge);
+            roofEdges.position.copy(roofMesh.position);
+            roofEdges.rotation.copy(roofMesh.rotation);
+            corridorGroup.add(roofEdges);
+
+            const sofGeom = new THREE.BoxGeometry(len + w * 0.32, soffitThick, w * 0.94);
+            const sofMesh = new THREE.Mesh(sofGeom, mats.corridorSoffitCyan);
+            sofMesh.position.set(mx, roofY - topThick - soffitThick * 0.5, mz);
+            sofMesh.rotation.y = angle;
+            corridorGroup.add(sofMesh);
+
+            const nx = -dz / len;
+            const nz = dx / len;
+            const halfW = w * 0.42;
+            const spanCount = Math.max(1, Math.round(len / 8.5));
+            for (let s = 0; s <= spanCount; s++) {
+              const t = s / spanCount;
+              const cx = p1[0] + dx * t;
+              const cz = p1[1] + dz * t;
+              [-1, 1].forEach(function (side) {
+                const col = new THREE.Mesh(colGeom, mats.corridorColumn);
+                col.position.set(cx + nx * halfW * side, colH * 0.5, cz + nz * halfW * side);
+                col.castShadow = true;
+                corridorGroup.add(col);
+              });
+            }
+          }
+        });
+
+        ARCHITECTURAL_CANOPIES.forEach(function (can) {
+          const slabThick = 0.7;
+          const roofGeom = new THREE.ExtrudeGeometry(makeShapeFromWorldXZ(can.poly), {
+            depth: slabThick,
+            bevelEnabled: false
+          });
+          const roofMesh = new THREE.Mesh(
+            roofGeom,
+            can.isCorridorNode ? mats.corridorSoffitCyan : mats.canopyRoof
+          );
+          roofMesh.rotation.x = -Math.PI / 2;
+          roofMesh.position.y = can.height - slabThick;
+          roofMesh.castShadow = true;
+          roofMesh.receiveShadow = true;
+          corridorGroup.add(roofMesh);
+
+          const roofEdges = new THREE.LineSegments(
+            new THREE.EdgesGeometry(roofGeom, 15),
+            can.isCorridorNode ? mats.corridorEdge : mats.canopyEdge
+          );
+          roofEdges.rotation.x = -Math.PI / 2;
+          roofEdges.position.y = can.height - slabThick;
+          corridorGroup.add(roofEdges);
+
+          const colH = can.height - slabThick;
+          const cGeom = new THREE.BoxGeometry(0.45, colH, 0.45);
+          const cent = polygonCentroid(can.poly);
+          can.poly.forEach(function (pt) {
+            const dx = cent[0] - pt[0], dz = cent[1] - pt[1];
+            const len = Math.hypot(dx, dz) || 1;
+            const col = new THREE.Mesh(cGeom, mats.corridorColumn);
+            col.position.set(pt[0] + (dx / len) * 1.0, colH * 0.5, pt[1] + (dz / len) * 1.0);
+            col.castShadow = true;
+            corridorGroup.add(col);
+          });
+        });
+
+        scene.add(corridorGroup);
+      }
+
+      // =========================================================================
+      // 14. SITE ENVIRONMENT, EXACT REDLINES, BASEMENT LINES & 2.2m GREEN FENCES
+      // =========================================================================
+      function createGroundPoly(coords, color, opacity, y) {
+        const mesh = new THREE.Mesh(
+          new THREE.ShapeGeometry(makeShapeFromWorldXZ(coords)),
+          new THREE.MeshStandardMaterial({
+            color: color, roughness: 0.94, metalness: 0.0,
+            transparent: opacity < 1, opacity: opacity
+          })
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = y;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      function createClosedLine(coords, color, y, dashed, dashSize, gapSize) {
+        const pts = coords.map(function (p) { return new THREE.Vector3(p[0], y, p[1]); });
+        pts.push(new THREE.Vector3(coords[0][0], y, coords[0][1]));
+        const geom = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = dashed
+          ? new THREE.LineDashedMaterial({ color: color, dashSize: dashSize || 6, gapSize: gapSize || 3 })
+          : new THREE.LineBasicMaterial({ color: color });
+        const line = new THREE.Line(geom, mat);
+        if (dashed) line.computeLineDistances();
+        return line;
+      }
+
+      function buildBoldRedlineRibbon(coords, colorHex, width, height) {
+        const grp = new THREE.Group();
+        const ribbonMat = new THREE.MeshStandardMaterial({
+          color: colorHex, roughness: 0.45, metalness: 0.05,
+          emissive: colorHex, emissiveIntensity: 0.25
+        });
+        for (let i = 0; i < coords.length; i++) {
+          const p1 = coords[i];
+          const p2 = coords[(i + 1) % coords.length];
+          const dx = p2[0] - p1[0];
+          const dz = p2[1] - p1[1];
+          const len = Math.hypot(dx, dz);
+          if (len < 0.2) continue;
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(len + width * 0.5, height, width), ribbonMat);
+          seg.position.set((p1[0] + p2[0]) * 0.5, height * 0.5 + 0.15, (p1[1] + p2[1]) * 0.5);
+          seg.rotation.y = Math.atan2(-dz, dx);
+          grp.add(seg);
+        }
+        return grp;
+      }
+
+      function buildGreenBoundaryWall(coords, wallH) {
+        const wallGroup = new THREE.Group();
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x16a34a, transparent: true, opacity: 0.34, roughness: 0.8, side: THREE.DoubleSide
+        });
+        const topLinePts = [];
+        for (let i = 0; i < coords.length; i++) {
+          const p1 = coords[i];
+          const p2 = coords[(i + 1) % coords.length];
+          const dx = p2[0] - p1[0];
+          const dz = p2[1] - p1[1];
+          const len = Math.hypot(dx, dz);
+          if (len < 0.5) continue;
+          const segMesh = new THREE.Mesh(new THREE.BoxGeometry(len, wallH, 0.28), wallMat);
+          segMesh.position.set((p1[0] + p2[0]) * 0.5, wallH * 0.5 + 0.12, (p1[1] + p2[1]) * 0.5);
+          segMesh.rotation.y = Math.atan2(-dz, dx);
+          wallGroup.add(segMesh);
+          topLinePts.push(new THREE.Vector3(p1[0], wallH + 0.14, p1[1]));
+        }
+        topLinePts.push(topLinePts[0].clone());
+        wallGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(topLinePts),
+          new THREE.LineBasicMaterial({ color: 0x15803d, transparent: true, opacity: 0.90 })
+        ));
+        return wallGroup;
+      }
+
+      function buildSiteEnvironment() {
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(2400, 1800),
+          new THREE.MeshStandardMaterial({ color: 0xe9eef4, roughness: 0.96, metalness: 0 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.22;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const grid = new THREE.GridHelper(1400, 70, 0xcbd5e1, 0xe1e7ef);
+        grid.position.y = -0.16;
+        scene.add(grid);
+
+        // Roads: 平凉路 (North Z=-95), 规划景星路 (24m), 杨树浦路 (SW), 通北路 (East)
+        const roadColor = 0xd5dde6;
+        scene.add(createGroundPoly([[-320, -124], [340, -124], [340, -97], [-320, -97]], roadColor, 1, 0.02));
+        scene.add(createGroundPoly([[-64, -97], [-40, -97], [-58, 120], [-82, 120]], roadColor, 1, 0.02));
+        scene.add(createGroundPoly([
+          [-320, -15], [-258, 12], [-76, 86], [28, 148], [14, 180], [-90, 118], [-334, 18]
+        ], roadColor, 1, 0.02));
+        scene.add(createGroundPoly([[246, -124], [278, -124], [288, 130], [256, 130], [253, 52], [245, -87]], roadColor, 1, 0.02));
+
+        // Surrounding Greenbelts: 03A1-04 (west) & 03A2-03 规划广场用地 (south of east parcel)
+        scene.add(createGroundPoly([[-308, -95], [-250, -95], [-260, 12], [-318, -14]], 0xd9e8d8, 0.72, 0.03));
+        scene.add(createGroundPoly([
+          [-15, 96], [-2, 83], [12, 95], [42, 114], [72, 127], [100, 132], [126, 127],
+          [148, 115], [163, 97], [172, 75], [176, 54], [253, 52],
+          [256, 165], [-18, 165]
+        ], 0xdce8dc, 0.74, 0.03));
+
+        // 3 Parcel Base Pads
+        scene.add(createGroundPoly(PARCEL_REDLINES["03A1-05"], 0xf4f7f5, 1, 0.06));
+        scene.add(createGroundPoly(PARCEL_REDLINES["03A2-01"], 0xfef3c7, 0.42, 0.06));
+        scene.add(createGroundPoly(PARCEL_REDLINES["03A2-02"], 0xf4f7f5, 1, 0.06));
+
+        // Toggleable Boundaries: Bold Redlines, Blue Dashed Basement Lines, 2.2m Green Fences
+        boundaryGroup = new THREE.Group();
+        Object.keys(PARCEL_REDLINES).forEach(function (key) {
+          const redHex = (key === "03A2-01") ? 0xd97706 : 0xdc2626;
+          boundaryGroup.add(buildBoldRedlineRibbon(PARCEL_REDLINES[key], redHex, 0.85, 0.40));
+          boundaryGroup.add(createClosedLine(PARCEL_REDLINES[key], 0xffffff, 0.58, true, 7, 3.5));
+          boundaryGroup.add(createClosedLine(BASEMENT_LINES[key], 0x2563eb, 0.28, true, 5, 2.5));
+        });
+        boundaryGroup.add(buildGreenBoundaryWall(offsetPolygonInwardXZ(PARCEL_REDLINES["03A1-05"], 1.0), 2.2));
+        boundaryGroup.add(buildGreenBoundaryWall(offsetPolygonInwardXZ(PARCEL_REDLINES["03A2-02"], 1.0), 2.2));
+        scene.add(boundaryGroup);
+
+        // West Plot Central Landscape & Sunken Courtyards (-4.90m + two 1.10m south courts)
+        scene.add(createGroundPoly([
+          [-192, -26], [-146, -42], [-102, -16], [-118, 42], [-174, 26]
+        ], 0xd8e8d8, 0.90, 0.08));
+
+        const westSunkenCentral = rotatedRectXZ(-142, 2, 34, 24, -45);
+        scene.add(createGroundPoly(westSunkenCentral, 0xc3d9e8, 0.95, 0.10));
+        scene.add(createClosedLine(westSunkenCentral, 0x64748b, 0.14, false));
+
+        const westSunken12 = rotatedRectXZ(-210, 14, 16, 13, -45);
+        scene.add(createGroundPoly(westSunken12, 0xc7dfee, 0.94, 0.10));
+        scene.add(createClosedLine(westSunken12, 0x64748b, 0.14, false));
+
+        const westSunken35 = rotatedRectXZ(-118, 52, 16, 12, -45);
+        scene.add(createGroundPoly(westSunken35, 0xc7dfee, 0.94, 0.10));
+        scene.add(createClosedLine(westSunken35, 0x64748b, 0.14, false));
+
+        // East Plot Central Landscape, Organic Sunken Courtyard (-3.15m) & Two North Courts (-0.80m)
+        scene.add(createGroundPoly([
+          [68, -50], [186, -50], [182, -8], [142, 58], [86, 56], [64, 16]
+        ], 0xd7e7d7, 0.92, 0.08));
+
+        const eastSunkenCurve = new THREE.SplineCurve([
+          new THREE.Vector2(76, -18), new THREE.Vector2(114, -34),
+          new THREE.Vector2(158, -26), new THREE.Vector2(166, -2),
+          new THREE.Vector2(138, 42), new THREE.Vector2(106, 56),
+          new THREE.Vector2(82, 42), new THREE.Vector2(70, 8)
+        ]);
+        const eastSunkenPts = eastSunkenCurve.getPoints(48).map(function (v) { return [v.x, v.y]; });
+        scene.add(createGroundPoly(eastSunkenPts, 0xc3d9e8, 0.95, 0.10));
+        scene.add(createClosedLine(eastSunkenPts, 0x64748b, 0.14, false));
+
+        const northCourt1 = rotatedRectXZ(112, -44, 22, 7.5, 5);
+        scene.add(createGroundPoly(northCourt1, 0xd0e4f0, 0.92, 0.10));
+        scene.add(createClosedLine(northCourt1, 0x64748b, 0.14, false));
+
+        const northCourt2 = rotatedRectXZ(162, -46, 22, 7.5, -4);
+        scene.add(createGroundPoly(northCourt2, 0xd0e4f0, 0.92, 0.10));
+        scene.add(createClosedLine(northCourt2, 0x64748b, 0.14, false));
+
+        // Fire-Fighting Climbing Pads & Fire Ring Road
+        buildFirePadsAndLanes();
+
+        // Commercial & Ancillary Wireframes
+        commGroup = new THREE.Group();
+        const commFill = new THREE.MeshStandardMaterial({
+          color: 0xf59e0b, transparent: true, opacity: 0.15, roughness: 0.6, depthWrite: false
+        });
+        const commWire = new THREE.LineBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.92 });
+        const ancFill = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8, transparent: true, opacity: 0.22, roughness: 0.75, depthWrite: false
+        });
+        const ancWire = new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.85 });
+        const herFill = new THREE.MeshStandardMaterial({
+          color: 0xd97706, transparent: true, opacity: 0.22, roughness: 0.7, depthWrite: false
+        });
+        const herWire = new THREE.LineBasicMaterial({ color: 0x92400e, transparent: true, opacity: 0.95 });
+
+        COMMERCIAL_AND_CONTEXT.forEach(function (c) {
+          if (c.kind === "organic_6_2") {
+            const orgGeom = createOrganic62Geometry(c.h);
+            const orgGrp = new THREE.Group();
+            const mesh = new THREE.Mesh(orgGeom, ancFill);
+            mesh.rotation.x = -Math.PI / 2;
+            orgGrp.add(mesh);
+
+            const edges = new THREE.LineSegments(new THREE.EdgesGeometry(orgGeom, 16), ancWire);
+            edges.rotation.x = -Math.PI / 2;
+            orgGrp.add(edges);
+
+            orgGrp.position.set(c.x, 0.20, c.z);
+            orgGrp.rotation.y = THREE.MathUtils.degToRad(c.rotDeg || -45);
+            commGroup.add(orgGrp);
+            return;
+          }
+
+          const geom = new THREE.BoxGeometry(c.w, c.h, c.d);
+          let fillMat = ancFill, wireMat = ancWire;
+          if (c.kind === "comm") { fillMat = commFill; wireMat = commWire; }
+          else if (c.kind === "heritage") { fillMat = herFill; wireMat = herWire; }
+
+          const mesh = new THREE.Mesh(geom, fillMat);
+          mesh.position.set(c.x, c.h * 0.5 + 0.20, c.z);
+          mesh.rotation.y = THREE.MathUtils.degToRad(c.rotDeg || 0);
+          commGroup.add(mesh);
+
+          const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), wireMat);
+          edges.position.copy(mesh.position);
+          edges.rotation.copy(mesh.rotation);
+          commGroup.add(edges);
+        });
+        scene.add(commGroup);
+
+        buildCorridorsAndCanopies();
+
+        residentialGroup = new THREE.Group();
+        scene.add(residentialGroup);
+        BUILDINGS.forEach(function (b) { rebuildBuilding(b); });
+      }
+
+      // =========================================================================
+      // 15. 2D PROJECTED LABELS
+      // =========================================================================
+      function formatBuildingLabelHtml(b) {
+        let mainLine;
+        if (b.kind === "stepped_poly" && b.tiers) {
+          const uniqF = [], uniqH = [];
+          b.tiers.forEach(function (t) {
+            if (uniqF.indexOf(t.floors) === -1) uniqF.push(t.floors);
+            const hs = Number.isInteger(t.height) ? String(t.height) : t.height.toFixed(1);
+            if (uniqH.indexOf(hs) === -1) uniqH.push(hs);
+          });
+          mainLine = b.id + " · " + uniqF.join("/") + "F · " + uniqH.join("/") + "m";
+        } else {
+          mainLine = b.id + " · " + b.floors + "F · " + b.height.toFixed(1) + "m";
+        }
+        return '<div class="bldg-label-title">' + mainLine + '</div>' +
+               '<div class="bldg-label-sub">' + b.shortStilt + '</div>';
+      }
+
+      function getBuildingMaxHeight(b) {
+        if (b.kind === "stepped_poly" && b.tiers) {
+          return Math.max.apply(null, b.tiers.map(function (t) { return t.height; }));
+        }
+        return b.height;
+      }
+
+      function initLabels() {
+        labelsLayer.innerHTML = "";
+        bldgLabelEls.clear();
+        corridorLabelEls.length = 0;
+        canopyLabelEls.length = 0;
+        commLabelEls.length = 0;
+        roadLabelEls.length = 0;
+        gateLabelEls.length = 0;
+        parcelLabelEls.length = 0;
+
+        BUILDINGS.forEach(function (b) {
+          const el = document.createElement("div");
+          el.className = "bldg-label";
+          el.innerHTML = formatBuildingLabelHtml(b);
+          el.addEventListener("click", function (e) {
+            e.stopPropagation();
+            selectBuilding(b.id, true);
+          });
+          labelsLayer.appendChild(el);
+          bldgLabelEls.set(b.id, el);
+        });
+
+        WIND_RAIN_CORRIDORS.forEach(function (c) {
+          if (!c.label || !c.labelPos) return;
+          const el = document.createElement("div");
+          el.className = "corridor-label";
+          el.textContent = c.label;
+          labelsLayer.appendChild(el);
+          corridorLabelEls.push({ el: el, pos: c.labelPos });
+        });
+
+        ARCHITECTURAL_CANOPIES.forEach(function (can) {
+          const el = document.createElement("div");
+          el.className = can.isCorridorNode ? "corridor-label" : "canopy-label";
+          el.textContent = can.label;
+          labelsLayer.appendChild(el);
+          canopyLabelEls.push({ el: el, pos: can.labelPos });
+        });
+
+        COMMERCIAL_AND_CONTEXT.forEach(function (c) {
+          if (!c.showLabel) return;
+          const el = document.createElement("div");
+          el.className = "comm-label";
+          el.textContent = c.label;
+          labelsLayer.appendChild(el);
+          commLabelEls.push({ el: el, data: c });
+        });
+
+        ROAD_LABELS.forEach(function (r) {
+          const el = document.createElement("div");
+          el.className = "road-label";
+          el.textContent = r.text;
+          labelsLayer.appendChild(el);
+          roadLabelEls.push({ el: el, data: r });
+        });
+
+        GATE_LABELS.forEach(function (g) {
+          const el = document.createElement("div");
+          el.className = "gate-label";
+          el.textContent = g.text;
+          labelsLayer.appendChild(el);
+          gateLabelEls.push({ el: el, data: g });
+        });
+
+        PARCEL_LABELS.forEach(function (p) {
+          const el = document.createElement("div");
+          el.className = "parcel-tag";
+          el.textContent = p.text;
+          labelsLayer.appendChild(el);
+          parcelLabelEls.push({ el: el, data: p });
+        });
+      }
+
+      function updateProjectedLabels() {
+        const cam = camCtrl.getActiveCamera();
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const v = new THREE.Vector3();
+
+        function place(el, x, y, z, visible) {
+          if (!visible) {
+            el.style.display = "none";
+            return;
+          }
+          v.set(x, y, z).project(cam);
+          if (v.z > 1) {
+            el.style.display = "none";
+            return;
+          }
+          el.style.display = "block";
+          el.style.left = ((v.x * 0.5 + 0.5) * w) + "px";
+          el.style.top = ((-v.y * 0.5 + 0.5) * h) + "px";
+        }
+
+        BUILDINGS.forEach(function (b) {
+          const el = bldgLabelEls.get(b.id);
+          if (!el) return;
+          el.innerHTML = formatBuildingLabelHtml(b);
+          el.classList.toggle("selected", b.id === selectedId);
+          place(el, b.x, getBuildingMaxHeight(b) + 5.5, b.z, layerState.bldgLabels);
+        });
+
+        corridorLabelEls.forEach(function (item) {
+          place(item.el, item.pos[0], item.pos[1], item.pos[2], layerState.corridors && layerState.bldgLabels);
+        });
+
+        canopyLabelEls.forEach(function (item) {
+          place(item.el, item.pos[0], item.pos[1], item.pos[2], layerState.corridors && layerState.bldgLabels);
+        });
+
+        commLabelEls.forEach(function (item) {
+          place(item.el, item.data.x, item.data.h + 3.2, item.data.z, layerState.comm && layerState.bldgLabels);
+        });
+
+        roadLabelEls.forEach(function (item) {
+          place(item.el, item.data.x, 1.4, item.data.z, true);
+        });
+
+        gateLabelEls.forEach(function (item) {
+          place(item.el, item.data.x, 2.0, item.data.z, layerState.firepads || layerState.boundaries);
+        });
+
+        parcelLabelEls.forEach(function (item) {
+          place(item.el, item.data.x, 1.8, item.data.z, layerState.boundaries);
+        });
+      }
+
+      // =========================================================================
+      // 16. SUNLIGHT & 5 CAMERA PRESETS (DEFAULT: 东地块红线与登高面)
+      // =========================================================================
+      function updateSun(hour) {
+        const t = (hour - 7.0) / 10.5;
+        const azimuth = THREE.MathUtils.lerp(-Math.PI * 0.42, Math.PI * 0.42, t);
+        const elevation = Math.sin(t * Math.PI) * 0.72 + 0.22;
+        const dist = 540;
+        sunLight.position.set(
+          -Math.sin(azimuth) * Math.cos(elevation) * dist,
+          Math.sin(elevation) * dist,
+          Math.cos(azimuth) * Math.cos(elevation) * dist
+        );
+        const hh = Math.floor(hour);
+        const mm = Math.round((hour - hh) * 60);
+        document.getElementById("sun-time-text").textContent =
+          String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+      }
+
+      function updateOrthoFrustum() {
+        const aspect = window.innerWidth / window.innerHeight;
+        const viewSize = 420;
+        orthoCamera.left = (-viewSize * aspect) * 0.5;
+        orthoCamera.right = (viewSize * aspect) * 0.5;
+        orthoCamera.top = viewSize * 0.5;
+        orthoCamera.bottom = -viewSize * 0.5;
+        orthoCamera.updateProjectionMatrix();
+      }
+
+      function applyCameraPreset(preset) {
+        document.querySelectorAll(".cam-btn").forEach(function (btn) {
+          const active = btn.dataset.cam === preset;
+          btn.classList.toggle("bg-slate-900", active);
+          btn.classList.toggle("text-white", active);
+          btn.classList.toggle("text-slate-700", !active);
+        });
+
+        if (preset === "eastRedlineFire") {
+          camCtrl.setView(new THREE.Vector3(115, 220, 225), new THREE.Vector3(115, 0, 20), "perspective");
+        } else if (preset === "topView") {
+          updateOrthoFrustum();
+          camCtrl.setView(new THREE.Vector3(0, 680, 12), new THREE.Vector3(0, 0, 12), "ortho", 0.80);
+        } else if (preset === "overview") {
+          camCtrl.setView(new THREE.Vector3(10, 310, 440), new THREE.Vector3(0, 10, 10), "perspective");
+        } else if (preset === "westOverview") {
+          camCtrl.setView(new THREE.Vector3(-195, 200, 195), new THREE.Vector3(-156, 12, -14), "perspective");
+        } else if (preset === "corridorClose") {
+          if (!layerState.stilt) setLayerToggle("stilt", true);
+          if (!layerState.corridors) setLayerToggle("corridors", true);
+          camCtrl.setView(new THREE.Vector3(96, 48, 152), new THREE.Vector3(118, 10, 62), "perspective");
+        }
+      }
+
+      // =========================================================================
+      // 17. LAYER TOGGLES, INSPECTOR, LISTS & JSON EXPORT
+      // =========================================================================
+      function setLayerToggle(key, enabled) {
+        layerState[key] = enabled;
+
+        const pillMap = {
+          firepads:   { id: "tgl-firepads",    on: ["bg-rose-50", "text-rose-700", "border-rose-200"] },
+          boundaries: { id: "tgl-boundaries",  on: ["bg-red-50", "text-red-700", "border-red-200"] },
+          corridors:  { id: "tgl-corridors",   on: ["bg-teal-50", "text-teal-700", "border-teal-200"] },
+          stilt:      { id: "tgl-stilt",       on: ["bg-teal-600", "text-white", "border-teal-700"] },
+          comm:       { id: "tgl-comm",        on: ["bg-amber-50", "text-amber-700", "border-amber-200"] },
+          bldgLabels: { id: "tgl-bldg-labels", on: ["bg-blue-50", "text-blue-700", "border-blue-200"] },
+          floors:     { id: "tgl-floors",      on: ["bg-slate-100", "text-slate-800", "border-slate-300"] }
+        };
+        const cfg = pillMap[key];
+        const btn = document.getElementById(cfg.id);
+        btn.dataset.active = String(enabled);
+
+        if (enabled) {
+          btn.classList.remove("bg-white", "text-slate-600", "border-slate-200");
+          cfg.on.forEach(function (c) { btn.classList.add(c); });
+        } else {
+          cfg.on.forEach(function (c) { btn.classList.remove(c); });
+          btn.classList.add("bg-white", "text-slate-600", "border-slate-200");
+        }
+
+        if (key === "stilt") {
+          const dot = document.getElementById("stilt-dot");
+          dot.classList.toggle("bg-teal-200", enabled);
+          dot.classList.toggle("bg-slate-400", !enabled);
+          syncStiltMaterials();
+        } else if (key === "firepads" && firePadGroup) {
+          firePadGroup.visible = enabled;
+        } else if (key === "boundaries" && boundaryGroup) {
+          boundaryGroup.visible = enabled;
+        } else if (key === "corridors" && corridorGroup) {
+          corridorGroup.visible = enabled;
+        } else if (key === "comm" && commGroup) {
+          commGroup.visible = enabled;
+        } else if (key === "floors") {
+          floorContourLines.forEach(function (fl) { fl.visible = enabled; });
+        }
+      }
+
+      function renderParcelBuildingList(parcelId, containerId) {
+        const container = document.getElementById(containerId);
+        const items = BUILDINGS.filter(function (b) { return b.parcel === parcelId; });
+        container.innerHTML = items.map(function (b) {
+          const active = (b.id === selectedId);
+          let rightTop, rightBot;
+          if (b.kind === "stepped_poly" && b.tiers) {
+            const uniqF = [], uniqH = [];
+            b.tiers.forEach(function (t) {
+              if (uniqF.indexOf(t.floors) === -1) uniqF.push(t.floors);
+              const hs = Number.isInteger(t.height) ? String(t.height) : t.height.toFixed(1);
+              if (uniqH.indexOf(hs) === -1) uniqH.push(hs);
+            });
+            rightTop = uniqF.join("/") + "F";
+            rightBot = uniqH.join("/") + "m";
+          } else {
+            rightTop = b.floors + "F";
+            rightBot = b.height.toFixed(1) + "m";
+          }
+          return '<button data-bid="' + b.id + '" class="bldg-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center justify-between gap-2 ' +
+            (active
+              ? 'bg-blue-600 text-white border-blue-700 shadow-sm'
+              : 'bg-white/95 hover:bg-blue-50/70 text-slate-800 border-slate-200/80') + '">' +
+            '<div class="min-w-0">' +
+            '<div class="text-xs font-bold truncate">' + b.name + '</div>' +
+            '<div class="text-[10px] truncate mt-0.5 ' + (active ? 'text-blue-100' : 'text-slate-400') + '">' +
+            b.shortStilt + ' · 旋转 ' + b.rotDeg + '°</div></div>' +
+            '<div class="text-right shrink-0 font-mono">' +
+            '<div class="text-xs font-bold">' + rightTop + '</div>' +
+            '<div class="text-[10px] ' + (active ? 'text-blue-100' : 'text-slate-500') + '">' + rightBot + '</div>' +
+            '</div></button>';
+        }).join("");
+
+        container.querySelectorAll(".bldg-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            selectBuilding(btn.dataset.bid, true);
+          });
+        });
+      }
+
+      function renderAllLists() {
+        renderParcelBuildingList("03A2-02", "tab-east");
+        renderParcelBuildingList("03A1-05", "tab-west");
+      }
+
+      function renderMetricsTab() {
+        const container = document.getElementById("tab-metrics");
+        container.innerHTML = PARCEL_STATS.map(function (p) {
+          const rowsHtml = p.rows.map(function (r) {
+            return '<div class="flex justify-between py-1 border-b border-slate-100 last:border-0">' +
+              '<span class="text-slate-500">' + r[0] + '</span>' +
+              '<span class="font-mono font-semibold text-slate-800">' + r[1] + '</span>' +
+              '</div>';
+          }).join("");
+          return '<div class="rounded-xl bg-white/95 border border-slate-200/80 p-3 shadow-sm">' +
+            '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+            '<span class="font-bold text-slate-900 text-xs">' + p.title + '</span>' +
+            '<span class="text-[10px] px-1.5 py-0.5 rounded border font-semibold shrink-0 ' + p.badgeCls + '">' + p.badge + '</span>' +
+            '</div>' +
+            '<div class="mb-2">' + rowsHtml + '</div>' +
+            '<div class="text-[10px] text-slate-500 bg-slate-50 rounded-lg p-2 leading-relaxed">' + p.summary + '</div>' +
+            '</div>';
+        }).join("") +
+        '<div class="rounded-xl bg-slate-100/85 border border-slate-200/70 p-2.5 text-[10px] text-slate-500 leading-relaxed space-y-1">' +
+        '<div><strong class="text-slate-700">建设单位：</strong>' + PROJECT_META.developers.join(" / ") + '</div>' +
+        '<div><strong class="text-slate-700">用地范围：</strong>' + PROJECT_META.scope + '</div>' +
+        '<div><strong class="text-slate-700">公示日期：</strong>' + PROJECT_META.noticeDate + '</div>' +
+        '</div>';
+      }
+
+      function switchMainTab(tabName) {
+        document.querySelectorAll(".main-tab").forEach(function (btn) {
+          const active = btn.dataset.mainTab === tabName;
+          btn.classList.toggle("bg-white", active);
+          btn.classList.toggle("text-blue-700", active);
+          btn.classList.toggle("shadow-sm", active);
+          btn.classList.toggle("text-slate-600", !active);
+        });
+        document.getElementById("tab-east").classList.toggle("hidden", tabName !== "east");
+        document.getElementById("tab-west").classList.toggle("hidden", tabName !== "west");
+        document.getElementById("tab-metrics").classList.toggle("hidden", tabName !== "metrics");
+        if (tabName === "metrics") {
+          document.getElementById("editor-card").classList.add("hidden");
+        } else if (selectedId) {
+          document.getElementById("editor-card").classList.remove("hidden");
+        }
+      }
+
+      function selectBuilding(id, focusCamera) {
+        const prev = selectedId;
+        selectedId = id;
+
+        if (prev && prev !== id) {
+          const prevB = BUILDINGS.find(function (b) { return b.id === prev; });
+          if (prevB) rebuildBuilding(prevB);
+        }
+
+        const card = document.getElementById("editor-card");
+        const b = BUILDINGS.find(function (item) { return item.id === id; });
+
+        if (!b) {
+          card.classList.add("hidden");
+          renderAllLists();
+          return;
+        }
+
+        switchMainTab(b.parcel === "03A2-02" ? "east" : "west");
+        rebuildBuilding(b);
+        renderAllLists();
+
+        card.classList.remove("hidden");
+        document.getElementById("ed-parcel").textContent = b.parcel;
+        document.getElementById("ed-name").textContent = b.name;
+        document.getElementById("ed-typology").textContent = "CAD轮廓：" + b.typology;
+        document.getElementById("ed-firepad-info").textContent = b.firePadInfo || "";
+        document.getElementById("ed-stilt-info").textContent = b.stiltInfo || "";
+        document.getElementById("ed-spacing-info").textContent = b.spacingInfo || "";
+
+        document.getElementById("ed-x").value = b.x;
+        document.getElementById("val-x").textContent = b.x.toFixed(1) + "m";
+        document.getElementById("ed-z").value = b.z;
+        document.getElementById("val-z").textContent = b.z.toFixed(1) + "m";
+        document.getElementById("ed-rot").value = b.rotDeg;
+        document.getElementById("val-rot").textContent = b.rotDeg + "°";
+
+        const singleBox = document.getElementById("ed-single-hf");
+        const steppedBox = document.getElementById("ed-stepped-hf");
+
+        if (b.kind === "stepped_poly" && b.tiers) {
+          singleBox.classList.add("hidden");
+          steppedBox.classList.remove("hidden");
+          const container = document.getElementById("ed-tiers-container");
+          container.innerHTML = b.tiers.map(function (t, idx) {
+            return '<div class="grid grid-cols-12 gap-1.5 items-center bg-white/95 p-1.5 rounded-lg border border-slate-200 text-[10px]">' +
+              '<span class="col-span-4 font-bold text-slate-700">' + t.tag + '</span>' +
+              '<label class="col-span-4 flex items-center gap-1"><span class="text-slate-400">F</span>' +
+              '<input data-t-idx="' + idx + '" data-t-field="floors" type="number" step="1" min="1" max="50" value="' + t.floors + '" class="tier-inp w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono" /></label>' +
+              '<label class="col-span-4 flex items-center gap-1"><span class="text-slate-400">H</span>' +
+              '<input data-t-idx="' + idx + '" data-t-field="height" type="number" step="0.1" min="6" max="150" value="' + t.height + '" class="tier-inp w-full px-1.5 py-0.5 border border-slate-300 rounded font-mono" /></label>' +
+              '</div>';
+          }).join("");
+
+          container.querySelectorAll(".tier-inp").forEach(function (inp) {
+            inp.addEventListener("input", function () {
+              const idx = parseInt(inp.dataset.tIdx, 10);
+              const field = inp.dataset.tField;
+              const val = parseFloat(inp.value);
+              if (!isNaN(val) && val > 0) {
+                b.tiers[idx][field] = (field === "floors") ? Math.round(val) : val;
+                rebuildBuilding(b);
+                renderAllLists();
+              }
+            });
+          });
+        } else {
+          steppedBox.classList.add("hidden");
+          singleBox.classList.remove("hidden");
+          document.getElementById("ed-h").value = b.height;
+          document.getElementById("ed-f").value = b.floors;
+        }
+
+        if (focusCamera && camCtrl.mode === "perspective") {
+          const target = new THREE.Vector3(b.x, getBuildingMaxHeight(b) * 0.28, b.z);
+          const pos = target.clone().add(new THREE.Vector3(58, 86, 108));
+          camCtrl.setView(pos, target, "perspective");
+        }
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.remove("opacity-0");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function () { toast.classList.add("opacity-0"); }, 2600);
+      }
+
+      function exportVerifiedJson() {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          version: "1:1 CAD Verified East Redline & Fire-Fighting Climbing Pads Revision (20260907)",
+          coordinateSystem: "1 unit = 1m, +X East, +Z South, +Y Up, Pingliang Rd Z = -95, rotDeg = Three.js CCW degrees",
+          project: PROJECT_META,
+          parcelStats: PARCEL_STATS,
+          parcelRedlinesMeters: PARCEL_REDLINES,
+          basementLinesMeters: BASEMENT_LINES,
+          footprintPolygonsXYMeters: FOOTPRINTS,
+          buildings: BUILDINGS,
+          fireClimbingPads: FIRE_CLIMBING_PADS,
+          fireLanePolylines: FIRE_LANE_POLYLINES,
+          windRainCorridors: WIND_RAIN_CORRIDORS,
+          architecturalCanopies: ARCHITECTURAL_CANOPIES,
+          commercialAndContext: COMMERCIAL_AND_CONTEXT
+        };
+        try {
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "badaitou_east_redline_firepads_verified.json";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast("已导出核对后完整 JSON（含东地块红线与消防登高面）");
+        } catch (err) {
+          showToast("导出失败，请检查浏览器下载权限");
+        }
+      }
+
+      function bindUIEvents() {
+        document.querySelectorAll(".main-tab").forEach(function (btn) {
+          btn.addEventListener("click", function () { switchMainTab(btn.dataset.mainTab); });
+        });
+        document.querySelectorAll(".cam-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () { applyCameraPreset(btn.dataset.cam); });
+        });
+
+        document.getElementById("tgl-firepads").addEventListener("click", function () { setLayerToggle("firepads", !layerState.firepads); });
+        document.getElementById("tgl-boundaries").addEventListener("click", function () { setLayerToggle("boundaries", !layerState.boundaries); });
+        document.getElementById("tgl-corridors").addEventListener("click", function () { setLayerToggle("corridors", !layerState.corridors); });
+        document.getElementById("tgl-stilt").addEventListener("click", function () { setLayerToggle("stilt", !layerState.stilt); });
+        document.getElementById("tgl-comm").addEventListener("click", function () { setLayerToggle("comm", !layerState.comm); });
+        document.getElementById("tgl-bldg-labels").addEventListener("click", function () { setLayerToggle("bldgLabels", !layerState.bldgLabels); });
+        document.getElementById("tgl-floors").addEventListener("click", function () { setLayerToggle("floors", !layerState.floors); });
+
+        function onInspectorChange() {
+          if (!selectedId) return;
+          const b = BUILDINGS.find(function (item) { return item.id === selectedId; });
+          if (!b) return;
+          const nx = parseFloat(document.getElementById("ed-x").value);
+          const nz = parseFloat(document.getElementById("ed-z").value);
+          const nrot = parseFloat(document.getElementById("ed-rot").value);
+          if (!isNaN(nx)) { b.x = nx; document.getElementById("val-x").textContent = nx.toFixed(1) + "m"; }
+          if (!isNaN(nz)) { b.z = nz; document.getElementById("val-z").textContent = nz.toFixed(1) + "m"; }
+          if (!isNaN(nrot)) { b.rotDeg = nrot; document.getElementById("val-rot").textContent = nrot + "°"; }
+
+          if (b.kind !== "stepped_poly") {
+            const nh = parseFloat(document.getElementById("ed-h").value);
+            const nf = parseInt(document.getElementById("ed-f").value, 10);
+            if (!isNaN(nh) && nh >= 6) b.height = nh;
+            if (!isNaN(nf) && nf >= 1) b.floors = nf;
+          }
+          rebuildBuilding(b);
+          renderAllLists();
+        }
+
+        ["ed-x", "ed-z", "ed-rot", "ed-h", "ed-f"].forEach(function (id) {
+          document.getElementById(id).addEventListener("input", onInspectorChange);
+        });
+
+        document.getElementById("ed-close-btn").addEventListener("click", function () {
+          selectBuilding(null, false);
+        });
+
+        document.getElementById("chk-shadows").addEventListener("change", function (e) {
+          sunLight.castShadow = e.target.checked;
+          renderer.shadowMap.enabled = e.target.checked;
+        });
+        document.getElementById("sun-slider").addEventListener("input", function (e) {
+          updateSun(parseFloat(e.target.value));
+        });
+        document.getElementById("export-json-btn").addEventListener("click", exportVerifiedJson);
+
+        const panel = document.getElementById("control-panel");
+        const toggleText = document.getElementById("toggle-panel-text");
+        let panelOpen = window.innerWidth >= 768;
+        function syncPanel() {
+          panel.style.transform = panelOpen ? "translateX(0)" : "translateX(120%)";
+          toggleText.textContent = panelOpen ? "收起面板" : "参数面板";
+        }
+        syncPanel();
+        document.getElementById("toggle-panel-btn").addEventListener("click", function () {
+          panelOpen = !panelOpen;
+          syncPanel();
+        });
+      }
+
+      // =========================================================================
+      // 18. INITIALIZE SCENE & RENDER LOOP
+      // =========================================================================
+      function onThreeReady() {
+        try {
+          const container = document.getElementById("canvas-container");
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color(0xeef2f6);
+          scene.fog = new THREE.Fog(0xeef2f6, 700, 1600);
+
+          perspCamera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 3200);
+          orthoCamera = new THREE.OrthographicCamera(-210, 210, 210, -210, 1, 2200);
+          updateOrthoFrustum();
+
+          renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          container.appendChild(renderer.domElement);
+
+          // Architectural Studio Lighting
+          scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.72));
+
+          sunLight = new THREE.DirectionalLight(0xfffaf0, 0.92);
+          sunLight.castShadow = true;
+          sunLight.shadow.mapSize.width = 2048;
+          sunLight.shadow.mapSize.height = 2048;
+          sunLight.shadow.camera.near = 60;
+          sunLight.shadow.camera.far = 1350;
+          const d = 370;
+          sunLight.shadow.camera.left = -d;
+          sunLight.shadow.camera.right = d;
+          sunLight.shadow.camera.top = d;
+          sunLight.shadow.camera.bottom = -d;
+          sunLight.shadow.bias = -0.00045;
+          scene.add(sunLight);
+          updateSun(10.5);
+
+          const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.34);
+          fillLight.position.set(-220, 180, -220);
+          scene.add(fillLight);
+
+          initMaterials();
+          buildSiteEnvironment();
+          initLabels();
+          renderAllLists();
+          renderMetricsTab();
+          bindUIEvents();
+
+          camCtrl = new SmoothCameraController(renderer.domElement, perspCamera, orthoCamera);
+          // Default view: 东地块红线与登高面
+          applyCameraPreset("eastRedlineFire");
+          camCtrl.syncImmediate();
+
+          // Raycasting for Click-to-Select Building
+          raycaster = new THREE.Raycaster();
+          pointer = new THREE.Vector2();
+          camCtrl.onClickCallback = function (clientX, clientY) {
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camCtrl.getActiveCamera());
+            const hits = raycaster.intersectObjects(residentialGroup.children, true);
+            if (hits.length > 0) {
+              let obj = hits[0].object;
+              while (obj && !obj.userData.buildingId) obj = obj.parent;
+              if (obj && obj.userData.buildingId) {
+                selectBuilding(obj.userData.buildingId, false);
+              }
+            }
+          };
+
+          window.addEventListener("resize", function () {
+            perspCamera.aspect = window.innerWidth / window.innerHeight;
+            perspCamera.updateProjectionMatrix();
+            updateOrthoFrustum();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+          });
+
+          const overlay = document.getElementById("loading-overlay");
+          overlay.style.opacity = "0";
+          setTimeout(function () { overlay.style.display = "none"; }, 300);
+
+          const compassArrow = document.getElementById("compass-arrow");
+          function animate() {
+            requestAnimationFrame(animate);
+            camCtrl.update();
+
+            if (camCtrl.mode === "ortho") {
+              compassArrow.style.transform = "rotate(0deg)";
+            } else {
+              const deg = THREE.MathUtils.radToDeg(camCtrl.spherical.theta);
+              compassArrow.style.transform = "rotate(" + deg.toFixed(1) + "deg)";
+            }
+
+            renderer.render(scene, camCtrl.getActiveCamera());
+            updateProjectedLabels();
+          }
+          animate();
+        } catch (err) {
+          document.getElementById("loading-title").textContent = "3D 场景初始化异常";
+          document.getElementById("loading-sub").textContent = err && err.message ? err.message : "请检查浏览器 WebGL 支持";
+        }
+      }
+
+      window.onload = function () {
+        loadThreeSequential(0);
+      };
+    })();
+  </script>
+</body>
+</html>
